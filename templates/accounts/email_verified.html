@@ -1,0 +1,26 @@
+﻿{% extends 'base.html' %}
+{% block title %}Email Verified | FRENDER{% endblock %}
+
+{% block content %}
+<section class="auth-page">
+    <div class="auth-card">
+        <div class="auth-brand-mark">F</div>
+        <p class="auth-eyebrow">WELCOME TO YOUR UNIVERSE</p>
+        <h1>Email verified!</h1>
+        <p class="auth-subtitle">
+            Your email address has been successfully verified.
+        </p>
+
+        <div class="verification-success">✓</div>
+
+        <p class="verification-message">
+            Your FRENDER account is now active.
+            Your people and your universe are waiting for you.
+        </p>
+
+        <a href="{% url 'login' %}" class="auth-submit verification-link">
+            Sign in to FRENDER
+        </a>
+    </div>
+</section>
+{% endblock %}

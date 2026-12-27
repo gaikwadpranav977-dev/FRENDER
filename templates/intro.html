@@ -1,0 +1,43 @@
+﻿{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FRENDER | Enter Your Universe</title>
+    <link rel="stylesheet" href="{% static 'css/intro.css' %}">
+</head>
+<body class="intro-body">
+
+    <canvas id="universe-canvas"></canvas>
+
+    <main class="intro-stage">
+        <div class="intro-emblem">
+            <img src="{% static 'images/frender-emblem.svg' %}" alt="FRENDER cosmic emblem">
+        </div>
+
+        <div class="intro-brand">
+            <h1>FRENDER</h1>
+            <p>MORE THAN FRIENDS. A WHOLE UNIVERSE.</p>
+        </div>
+
+        <div class="intro-message">
+            <span>CONNECT</span>
+            <span class="message-dot">•</span>
+            <span>SHARE</span>
+            <span class="message-dot">•</span>
+            <span>CREATE</span>
+            <span class="message-dot">•</span>
+            <span>BELONG</span>
+        </div>
+
+        <div class="intro-progress">
+            <span></span>
+        </div>
+    </main>
+
+    <button class="skip-intro" id="skip-intro">SKIP INTRO ↗</button>
+
+    <script src="{% static 'js/intro.js' %}"></script>
+</body>
+</html>

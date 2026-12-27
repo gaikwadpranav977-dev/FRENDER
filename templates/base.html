@@ -1,0 +1,55 @@
+﻿{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#100d20">
+    <title>{% block title %}FRENDER | More than friends{% endblock %}</title>
+    <link rel="stylesheet" href="{% static 'css/style.css' %}">
+    {% block extra_css %}{% endblock %}
+</head>
+<body>
+    <header class="site-header">
+        <a href="{% if user.is_authenticated %}{% url 'home' %}{% else %}{% url 'intro' %}{% endif %}" class="brand">
+            <img src="{% static 'images/frender-emblem.svg' %}" alt="FRENDER emblem" class="brand-emblem">
+            <span>FRENDER</span>
+        </a>
+
+        {% if user.is_authenticated %}
+        <nav class="main-nav">
+            <a href="{% url 'home' %}">Home</a>
+            <a href="#">Explore</a>
+            <a href="#">Communities</a>
+            <a href="#">Messages</a>
+        </nav>
+
+        <div class="header-actions">
+            <span class="login-link">{{ user.username }}</span>
+            <form method="post" action="{% url 'logout' %}">
+                {% csrf_token %}
+                <button type="submit" class="signup-button">Log out</button>
+            </form>
+        </div>
+        {% else %}
+        <div class="header-actions">
+            <a href="{% url 'login' %}" class="login-link">Log in</a>
+            <a href="{% url 'register' %}" class="signup-button">Join FRENDER</a>
+        </div>
+        {% endif %}
+    </header>
+
+    <main class="page-content">
+        {% block content %}{% endblock %}
+    </main>
+
+    <footer class="site-footer">
+        <p>FRENDER</p>
+        <p>More than friends. A whole universe.</p>
+        <p>Connect. Share. Create. Belong.</p>
+    </footer>
+
+    <script src="{% static 'js/main.js' %}"></script>
+    {% block extra_js %}{% endblock %}
+</body>
+</html>

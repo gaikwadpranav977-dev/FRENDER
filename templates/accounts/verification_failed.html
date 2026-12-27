@@ -1,0 +1,30 @@
+﻿{% extends 'base.html' %}
+{% block title %}Verification Failed | FRENDER{% endblock %}
+
+{% block content %}
+<section class="auth-page">
+    <div class="auth-card">
+        <div class="auth-brand-mark">F</div>
+        <p class="auth-eyebrow">VERIFICATION ISSUE</p>
+        <h1>We couldn't verify your email.</h1>
+        <p class="auth-subtitle">
+            This verification link may be invalid, expired, or already changed.
+        </p>
+
+        <div class="verification-failure">!</div>
+
+        <p class="verification-message">
+            You can request a fresh verification link using your registered email address.
+        </p>
+
+        <a href="{% url 'resend_verification' %}" class="auth-submit verification-link">
+            Request a new verification link
+        </a>
+
+        <p class="auth-switch">
+            Already verified?
+            <a href="{% url 'login' %}">Return to sign in</a>
+        </p>
+    </div>
+</section>
+{% endblock %}

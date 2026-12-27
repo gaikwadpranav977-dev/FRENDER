@@ -1,0 +1,720 @@
+﻿@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap');
+
+:root {
+    --bg: #100d20;
+    --surface: #19152b;
+    --surface-light: #211c38;
+    --violet: #9272ff;
+    --cyan: #55d9e8;
+    --text: #f5f2ff;
+    --muted: #aaa4bd;
+    --border: rgba(255,255,255,.10);
+}
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    min-height: 100vh;
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+}
+
+a {
+    color: inherit;
+    text-decoration: none;
+}
+
+.site-header {
+    height: 82px;
+    padding: 0 7%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid var(--border);
+    background: rgba(16,13,32,.95);
+}
+
+.brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-family: 'Outfit', sans-serif;
+    font-size: 23px;
+    font-weight: 800;
+    letter-spacing: 2px;
+}
+
+.brand-symbol {
+    width: 38px;
+    height: 38px;
+    display: grid;
+    place-items: center;
+    border-radius: 12px;
+    background: linear-gradient(135deg, var(--violet), #6244d7);
+    color: white;
+}
+
+.main-nav {
+    display: flex;
+    gap: 32px;
+    color: var(--muted);
+    font-size: 14px;
+}
+
+.header-actions {
+    display: flex;
+    align-items: center;
+    gap: 24px;
+    font-size: 14px;
+}
+
+.login-link {
+    color: var(--muted);
+}
+
+.signup-button,
+.auth-submit {
+    background: linear-gradient(110deg, #8260ed, #5a49c9);
+    color: white;
+    border: 0;
+    border-radius: 8px;
+    font-weight: 700;
+}
+
+.signup-button {
+    padding: 12px 20px;
+}
+
+.page-content {
+    min-height: 70vh;
+}
+
+.auth-page {
+    min-height: calc(100vh - 82px);
+    padding: 75px 10%;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    align-items: center;
+    gap: 90px;
+    overflow: hidden;
+    position: relative;
+}
+
+.auth-decoration {
+    position: relative;
+    min-height: 430px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding-left: 35px;
+}
+
+.auth-brand-mark {
+    width: 88px;
+    height: 88px;
+    display: grid;
+    place-items: center;
+    border-radius: 26px;
+    background: linear-gradient(135deg, #9875ff, #5c48cf);
+    font-family: 'Outfit', sans-serif;
+    font-size: 55px;
+    font-weight: 800;
+    box-shadow: 0 0 80px rgba(146,114,255,.25);
+    position: relative;
+    z-index: 1;
+}
+
+.auth-tagline {
+    font-family: 'Outfit', sans-serif;
+    font-size: clamp(38px, 4vw, 57px);
+    font-weight: 700;
+    line-height: 1.13;
+    margin-top: 38px;
+    position: relative;
+    z-index: 1;
+}
+
+.auth-description {
+    color: var(--cyan);
+    margin-top: 20px;
+    letter-spacing: 1px;
+    position: relative;
+    z-index: 1;
+}
+
+.orbit {
+    position: absolute;
+    border: 1px solid rgba(146,114,255,.17);
+    border-radius: 50%;
+    transform: rotate(-25deg);
+}
+
+.orbit-one {
+    width: 430px;
+    height: 170px;
+    top: 55px;
+    left: -30px;
+}
+
+.orbit-two {
+    width: 500px;
+    height: 250px;
+    top: 20px;
+    left: -60px;
+    border-color: rgba(85,217,232,.12);
+}
+
+.auth-card {
+    width: 100%;
+    max-width: 470px;
+    padding: 48px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    box-shadow: 0 25px 80px rgba(0,0,0,.25);
+}
+
+.auth-eyebrow {
+    color: var(--cyan);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 2.5px;
+    margin-bottom: 17px;
+}
+
+.auth-card h1 {
+    font-family: 'Outfit', sans-serif;
+    font-size: 34px;
+    line-height: 1.2;
+    margin-bottom: 12px;
+}
+
+.auth-subtitle {
+    color: var(--muted);
+    font-size: 14px;
+    margin-bottom: 34px;
+    line-height: 1.6;
+}
+
+.form-group {
+    margin-bottom: 22px;
+}
+
+.form-group label {
+    display: block;
+    font-size: 13px;
+    font-weight: 600;
+    margin-bottom: 9px;
+}
+
+.form-group input {
+    width: 100%;
+    height: 51px;
+    padding: 0 15px;
+    background: var(--surface-light);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    color: white;
+    outline: none;
+    font-family: inherit;
+    font-size: 14px;
+    transition: border-color .2s;
+}
+
+.form-group input:focus {
+    border-color: var(--violet);
+}
+
+.form-group input::placeholder {
+    color: #77718b;
+}
+
+.form-group small {
+    display: block;
+    color: var(--muted);
+    font-size: 11px;
+    margin-top: 8px;
+}
+
+.auth-submit {
+    width: 100%;
+    height: 52px;
+    margin-top: 8px;
+    cursor: pointer;
+    font-size: 14px;
+    transition: transform .2s, box-shadow .2s;
+}
+
+.auth-submit:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 10px 30px rgba(130,96,237,.25);
+}
+
+.auth-switch {
+    margin-top: 27px;
+    text-align: center;
+    color: var(--muted);
+    font-size: 13px;
+}
+
+.auth-switch a {
+    color: var(--cyan);
+    font-weight: 700;
+    margin-left: 5px;
+}
+
+.auth-error {
+    padding: 13px;
+    margin-bottom: 22px;
+    border: 1px solid rgba(255,100,120,.3);
+    background: rgba(255,100,120,.08);
+    color: #ff9ca9;
+    border-radius: 7px;
+    font-size: 13px;
+}
+
+.site-footer {
+    padding: 30px 7%;
+    border-top: 1px solid var(--border);
+    color: var(--muted);
+    text-align: center;
+    font-size: 12px;
+    line-height: 2;
+}
+
+.site-footer p:first-child {
+    color: var(--text);
+    font-family: 'Outfit', sans-serif;
+    font-weight: 800;
+    letter-spacing: 2px;
+}
+
+@media (max-width: 850px) {
+    .main-nav {
+        display: none;
+    }
+
+    .auth-page {
+        grid-template-columns: 1fr;
+        gap: 35px;
+        padding: 55px 7%;
+    }
+
+    .auth-decoration {
+        min-height: 260px;
+        padding-left: 10px;
+    }
+
+    .auth-brand-mark {
+        width: 65px;
+        height: 65px;
+        font-size: 40px;
+    }
+
+    .auth-tagline {
+        font-size: 38px;
+        margin-top: 22px;
+    }
+
+    .auth-card {
+        margin: 0 auto;
+    }
+}
+
+@media (max-width: 520px) {
+    .site-header {
+        padding: 0 5%;
+        height: 70px;
+    }
+
+    .header-actions {
+        gap: 12px;
+    }
+
+    .signup-button {
+        padding: 10px 12px;
+        font-size: 12px;
+    }
+
+    .auth-card {
+        padding: 30px 22px;
+    }
+
+    .auth-card h1 {
+        font-size: 28px;
+    }
+}
+
+/* FRENDER SOCIAL DASHBOARD */
+
+.dashboard {
+    display: grid;
+    grid-template-columns: 220px minmax(400px, 1fr) 260px;
+    gap: 28px;
+    max-width: 1500px;
+    margin: 0 auto;
+    padding: 38px 4%;
+    min-height: calc(100vh - 82px);
+}
+
+.dashboard-sidebar {
+    position: sticky;
+    top: 30px;
+    height: fit-content;
+}
+
+.sidebar-heading,
+.panel-eyebrow,
+.feed-eyebrow,
+.welcome-eyebrow {
+    color: var(--cyan);
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 1.8px;
+}
+
+.sidebar-heading {
+    margin: 15px 0 17px;
+}
+
+.sidebar-link {
+    display: block;
+    padding: 13px 15px;
+    margin-bottom: 5px;
+    border-radius: 7px;
+    color: var(--muted);
+    font-size: 14px;
+    transition: .2s;
+}
+
+.sidebar-link:hover,
+.sidebar-link.active {
+    background: rgba(146,114,255,.13);
+    color: white;
+}
+
+.sidebar-link.active {
+    border-left: 3px solid var(--violet);
+}
+
+.sidebar-spaced {
+    margin-top: 35px;
+}
+
+.sidebar-tagline {
+    margin-top: 55px;
+    padding-top: 22px;
+    border-top: 1px solid var(--border);
+}
+
+.sidebar-tagline span {
+    font-family: 'Outfit', sans-serif;
+    font-size: 16px;
+    font-weight: 800;
+    letter-spacing: 2px;
+}
+
+.sidebar-tagline p {
+    margin-top: 8px;
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.7;
+}
+
+.feed-column {
+    min-width: 0;
+}
+
+.feed-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 15px;
+    margin-bottom: 30px;
+}
+
+.feed-header h1 {
+    font-family: 'Outfit', sans-serif;
+    font-size: clamp(25px, 3vw, 34px);
+    margin: 10px 0 7px;
+}
+
+.feed-subtitle,
+.panel-description {
+    color: var(--muted);
+    font-size: 13px;
+    line-height: 1.7;
+}
+
+.create-post-button {
+    flex-shrink: 0;
+    padding: 12px 17px;
+    border-radius: 7px;
+    background: var(--violet);
+    color: white;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.welcome-panel {
+    position: relative;
+    min-height: 245px;
+    padding: 35px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+    overflow: hidden;
+    border: 1px solid rgba(146,114,255,.25);
+    border-radius: 14px;
+    background: linear-gradient(120deg, #211a3b, #172c3b);
+}
+
+.welcome-panel > div:first-child {
+    max-width: 410px;
+    position: relative;
+    z-index: 1;
+}
+
+.welcome-panel h2 {
+    font-family: 'Outfit', sans-serif;
+    font-size: 27px;
+    line-height: 1.25;
+    margin: 13px 0;
+}
+
+.welcome-panel p:last-child {
+    color: var(--muted);
+    font-size: 13px;
+    line-height: 1.8;
+}
+
+.welcome-orbit {
+    position: relative;
+    flex-shrink: 0;
+    width: 145px;
+    height: 145px;
+    border: 1px solid rgba(85,217,232,.35);
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+}
+
+.welcome-orbit::before,
+.welcome-orbit::after {
+    content: '';
+    position: absolute;
+    width: 105px;
+    height: 105px;
+    border: 1px solid rgba(146,114,255,.5);
+    border-radius: 50%;
+}
+
+.welcome-orbit::after {
+    width: 65px;
+    height: 65px;
+    border-color: rgba(85,217,232,.5);
+}
+
+.orbit-core {
+    z-index: 1;
+    font-family: 'Outfit', sans-serif;
+    font-size: 38px;
+    font-weight: 800;
+    color: white;
+}
+
+.orbit-dot {
+    position: absolute;
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: var(--cyan);
+}
+
+.dot-one {
+    top: 12px;
+    right: 25px;
+}
+
+.dot-two {
+    bottom: 20px;
+    left: 10px;
+    background: var(--violet);
+}
+
+.dot-three {
+    bottom: 5px;
+    right: 40px;
+}
+
+.empty-feed {
+    margin-top: 25px;
+    padding: 55px 25px;
+    text-align: center;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+}
+
+.empty-feed-symbol {
+    color: var(--cyan);
+    font-size: 34px;
+    margin-bottom: 15px;
+}
+
+.empty-feed h2 {
+    font-family: 'Outfit', sans-serif;
+    font-size: 21px;
+    margin-bottom: 10px;
+}
+
+.empty-feed p {
+    color: var(--muted);
+    font-size: 13px;
+    line-height: 1.7;
+}
+
+.right-sidebar {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+}
+
+.right-panel {
+    padding: 22px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 11px;
+}
+
+.right-panel h3 {
+    font-family: 'Outfit', sans-serif;
+    font-size: 18px;
+    margin: 13px 0 8px;
+    overflow-wrap: anywhere;
+}
+
+.panel-link {
+    display: inline-block;
+    color: var(--cyan);
+    font-size: 12px;
+    font-weight: 700;
+    margin-top: 17px;
+}
+
+.right-footer {
+    margin-top: auto;
+    padding: 15px 5px;
+    color: var(--muted);
+    font-size: 11px;
+}
+
+@media (max-width: 1100px) {
+    .dashboard {
+        grid-template-columns: 190px minmax(0, 1fr);
+    }
+
+    .right-sidebar {
+        display: none;
+    }
+}
+
+@media (max-width: 700px) {
+    .dashboard {
+        display: block;
+        padding: 25px 5%;
+    }
+
+    .dashboard-sidebar {
+        display: none;
+    }
+
+    .feed-header {
+        align-items: flex-start;
+    }
+
+    .welcome-panel {
+        padding: 25px;
+    }
+
+    .welcome-orbit {
+        display: none;
+    }
+
+    .welcome-panel h2 {
+        font-size: 24px;
+    }
+}
+
+
+/* FRENDER custom brand emblem */
+.brand-emblem {
+    width: 38px;
+    height: 38px;
+    object-fit: contain;
+    vertical-align: middle;
+}
+
+.header-actions form {
+    display: inline-flex;
+    margin: 0;
+}
+
+.header-actions .signup-button {
+    cursor: pointer;
+    font-family: inherit;
+    border: none;
+}
+
+
+/* FRENDER email verification screens */
+.verification-icon,
+.verification-success,
+.verification-failure {
+    width: 76px;
+    height: 76px;
+    margin: 28px auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    font-size: 34px;
+    background: rgba(146, 114, 255, 0.12);
+    border: 1px solid rgba(146, 114, 255, 0.35);
+    color: var(--cyan);
+}
+
+.verification-success {
+    color: #65e6b0;
+    background: rgba(101, 230, 176, 0.10);
+    border-color: rgba(101, 230, 176, 0.35);
+}
+
+.verification-failure {
+    color: #ff8585;
+    background: rgba(255, 133, 133, 0.10);
+    border-color: rgba(255, 133, 133, 0.35);
+}
+
+.verification-message {
+    color: var(--muted);
+    line-height: 1.8;
+    text-align: center;
+    margin: 20px 0 28px;
+}
+
+.verification-link {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-decoration: none;
+    width: 100%;
+    box-sizing: border-box;
+}
+

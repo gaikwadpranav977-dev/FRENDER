@@ -1,0 +1,59 @@
+﻿{% extends 'base.html' %}
+{% block title %}Create Account | FRENDER{% endblock %}
+
+{% block content %}
+<section class="auth-page">
+    <div class="auth-decoration">
+        <span class="orbit orbit-one"></span>
+        <span class="orbit orbit-two"></span>
+        <div class="auth-brand-mark">F</div>
+        <p class="auth-tagline">Your people.<br>Your universe.</p>
+        <p class="auth-description">A new connection starts here.</p>
+    </div>
+
+    <div class="auth-card register-card">
+        <p class="auth-eyebrow">JOIN THE UNIVERSE</p>
+        <h1>Create your account.</h1>
+        <p class="auth-subtitle">Find your people. Share your world.</p>
+
+        <form method="post">
+            {% csrf_token %}
+
+            {% if form.errors %}
+                <div class="auth-error">
+                    Please correct the errors below.
+                    {{ form.errors }}
+                </div>
+            {% endif %}
+
+            <div class="form-group">
+                <label for="{{ form.username.id_for_label }}">Username</label>
+                {{ form.username }}
+                <small>Choose a unique username for your universe.</small>
+            </div>
+
+            <div class="form-group">
+                <label for="{{ form.email.id_for_label }}">Email address</label>
+                {{ form.email }}
+            </div>
+
+            <div class="form-group">
+                <label for="{{ form.password1.id_for_label }}">Password</label>
+                {{ form.password1 }}
+            </div>
+
+            <div class="form-group">
+                <label for="{{ form.password2.id_for_label }}">Confirm password</label>
+                {{ form.password2 }}
+            </div>
+
+            <button type="submit" class="auth-submit">Create my account</button>
+        </form>
+
+        <p class="auth-switch">
+            Already part of FRENDER?
+            <a href="{% url 'login' %}">Sign in</a>
+        </p>
+    </div>
+</section>
+{% endblock %}

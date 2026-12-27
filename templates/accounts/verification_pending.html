@@ -1,0 +1,32 @@
+﻿{% extends 'base.html' %}
+{% block title %}Verify Your Email | FRENDER{% endblock %}
+
+{% block content %}
+<section class="auth-page">
+    <div class="auth-card">
+        <div class="auth-brand-mark">F</div>
+        <p class="auth-eyebrow">ONE LAST STEP</p>
+        <h1>Check your inbox.</h1>
+        <p class="auth-subtitle">
+            Your FRENDER account has been created.
+            We've sent you an email with a verification link.
+        </p>
+
+        <div class="verification-icon">✉</div>
+
+        <p class="verification-message">
+            Open your email and click the verification link to activate
+            your account. You can sign in after verification.
+        </p>
+
+        <a href="{% url 'login' %}" class="auth-submit verification-link">
+            Go to sign in
+        </a>
+
+        <p class="auth-switch">
+            Didn't receive the email?
+            <a href="{% url 'resend_verification' %}">Resend verification email</a>
+        </p>
+    </div>
+</section>
+{% endblock %}

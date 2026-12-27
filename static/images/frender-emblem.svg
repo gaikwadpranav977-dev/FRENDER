@@ -1,0 +1,25 @@
+﻿<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240">
+  <defs>
+    <linearGradient id="cosmic" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#c18aff"/>
+      <stop offset="55%" stop-color="#8060ff"/>
+      <stop offset="100%" stop-color="#39dcf5"/>
+    </linearGradient>
+    <filter id="glow">
+      <feGaussianBlur stdDeviation="5" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+  <ellipse cx="120" cy="120" rx="101" ry="39"
+    transform="rotate(-27 120 120)" fill="none"
+    stroke="url(#cosmic)" stroke-width="5" filter="url(#glow)"/>
+  <path d="M151 43H94L63 192H98L109 137H158L165 105H116L122 76H145Z"
+    fill="url(#cosmic)" filter="url(#glow)"/>
+  <path d="M170 37L178 17L186 37L205 45L186 53L178 72L170 53L151 45Z"
+    fill="white" filter="url(#glow)"/>
+  <circle cx="35" cy="143" r="5" fill="#55d9e8"/>
+  <circle cx="207" cy="83" r="4" fill="#b98aff"/>
+</svg>

@@ -1,0 +1,56 @@
+﻿{% extends 'base.html' %}
+{% block title %}Login | FRENDER{% endblock %}
+
+{% block content %}
+<section class="auth-page">
+    <div class="auth-decoration">
+        <span class="orbit orbit-one"></span>
+        <span class="orbit orbit-two"></span>
+        <div class="auth-brand-mark">F</div>
+        <p class="auth-tagline">More than friends.<br>A whole universe.</p>
+        <p class="auth-description">Connect. Share. Create. Belong.</p>
+    </div>
+
+    <div class="auth-card">
+        <p class="auth-eyebrow">WELCOME BACK</p>
+        <h1>Enter your universe.</h1>
+        <p class="auth-subtitle">Sign in to continue your FRENDER journey.</p>
+
+        {% if form.errors %}
+            <div class="auth-error">Your username or password is incorrect. Please try again.</div>
+        {% endif %}
+
+        <form method="post">
+            {% csrf_token %}
+            <div class="form-group">
+                <label for="id_username">Username</label>
+                <input type="text" name="username" id="id_username"
+                       placeholder="Enter your username" autocomplete="username" required>
+            </div>
+
+            <div class="form-group">
+                <label for="id_password">Password</label>
+                <input type="password" name="password" id="id_password"
+                       placeholder="Enter your password" autocomplete="current-password" required>
+            </div>
+
+            <p class="auth-switch">
+                <a href="{% url 'password_reset' %}">Forgot password?</a>
+            </p>
+
+            <input type="hidden" name="next" value="{{ next }}">
+            <button type="submit" class="auth-submit">Sign in to FRENDER</button>
+        </form>
+
+        <p class="auth-switch">
+            New to FRENDER?
+            <a href="{% url 'register' %}">Create your account</a>
+        </p>
+
+        <p class="auth-switch">
+            Didn't verify your email?
+            <a href="{% url 'resend_verification' %}">Resend verification</a>
+        </p>
+    </div>
+</section>
+{% endblock %}

@@ -1,0 +1,27 @@
+﻿{% extends 'base.html' %}
+{% block title %}Verification Request | FRENDER{% endblock %}
+
+{% block content %}
+<section class="auth-page">
+    <div class="auth-card">
+        <p class="auth-eyebrow">FRENDER ACCOUNT</p>
+        <div class="verification-icon">✉</div>
+        <h1>Check your inbox.</h1>
+
+        <p class="verification-message">
+            If an unverified account exists with that email address,
+            a fresh verification link has been generated.
+            Please check your inbox and follow the instructions.
+        </p>
+
+        <a href="{% url 'login' %}" class="auth-submit verification-link">
+            Return to sign in
+        </a>
+
+        <p class="auth-switch">
+            Still new to FRENDER?
+            <a href="{% url 'register' %}">Create an account</a>
+        </p>
+    </div>
+</section>
+{% endblock %}

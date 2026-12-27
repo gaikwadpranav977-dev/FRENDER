@@ -1,0 +1,41 @@
+﻿{% extends 'base.html' %}
+{% block title %}Resend Verification | FRENDER{% endblock %}
+
+{% block content %}
+<section class="auth-page">
+    <div class="auth-decoration">
+        <span class="orbit orbit-one"></span>
+        <span class="orbit orbit-two"></span>
+        <div class="auth-brand-mark">F</div>
+        <p class="auth-tagline">Your universe<br>is waiting.</p>
+        <p class="auth-description">Reconnect with your FRENDER journey.</p>
+    </div>
+
+    <div class="auth-card">
+        <p class="auth-eyebrow">ACCOUNT VERIFICATION</p>
+        <h1>Need a fresh link?</h1>
+        <p class="auth-subtitle">Enter the email address you used to register.</p>
+
+        <form method="post">
+            {% csrf_token %}
+
+            <div class="form-group">
+                <label for="{{ form.email.id_for_label }}">Email address</label>
+                {{ form.email }}
+                {% for error in form.email.errors %}
+                    <p class="auth-error">{{ error }}</p>
+                {% endfor %}
+            </div>
+
+            <button type="submit" class="auth-submit">
+                Resend verification email
+            </button>
+        </form>
+
+        <p class="auth-switch">
+            Remembered your password?
+            <a href="{% url 'login' %}">Sign in</a>
+        </p>
+    </div>
+</section>
+{% endblock %}
