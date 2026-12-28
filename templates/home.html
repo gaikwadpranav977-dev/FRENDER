@@ -6,14 +6,14 @@
     <aside class="dashboard-sidebar">
         <div class="sidebar-heading">YOUR UNIVERSE</div>
         <a href="/" class="sidebar-link active">Home</a>
-        <a href="#" class="sidebar-link">Explore</a>
-        <a href="#" class="sidebar-link">Messages</a>
+        <a href="{% url 'explore' %}" class="sidebar-link">Explore</a>
+        <a href="{% url 'inbox' %}" class="sidebar-link">Messages</a>
         <a href="#" class="sidebar-link">Notifications</a>
         <a href="#" class="sidebar-link">Communities</a>
         <a href="#" class="sidebar-link">Memories</a>
 
         <div class="sidebar-heading sidebar-spaced">YOUR SPACE</div>
-        <a href="#" class="sidebar-link">My Profile</a>
+        <a href="{% url 'profile' %}" class="sidebar-link">My Profile</a>
         <a href="#" class="sidebar-link">Settings</a>
 
         <div class="sidebar-tagline">
@@ -58,14 +58,14 @@
             <p class="panel-eyebrow">YOUR PROFILE</p>
             <h3>{{ request.user.username }}</h3>
             <p class="panel-description">Welcome to your FRENDER universe.</p>
-            <a href="#" class="panel-link">Complete your profile</a>
+            <a href="{% url 'edit_profile' %}" class="panel-link">Complete your profile</a>
         </div>
 
         <div class="right-panel">
             <p class="panel-eyebrow">DISCOVER</p>
             <h3>Find your people.</h3>
             <p class="panel-description">Explore creators, interests and communities.</p>
-            <a href="#" class="panel-link">Explore universe</a>
+            <a href="{% url 'explore' %}" class="panel-link">Explore universe</a>
         </div>
 
         <div class="right-footer">

@@ -1,0 +1,96 @@
+﻿{% extends 'base.html' %}
+{% block title %}Edit Profile | FRENDER{% endblock %}
+
+{% block content %}
+<section class="edit-profile-page">
+    <div class="edit-profile-header">
+        <a href="{% url 'profile' %}" class="back-profile-link">← Back to profile</a>
+        <span class="edit-eyebrow">YOUR SPACE · YOUR IDENTITY</span>
+        <h1>Edit your profile</h1>
+        <p>Shape how the universe sees you.</p>
+    </div>
+
+    <form method="post" enctype="multipart/form-data" class="profile-form">
+        {% csrf_token %}
+
+        {% if form.non_field_errors %}
+            <div class="profile-form-errors">{{ form.non_field_errors }}</div>
+        {% endif %}
+
+        <div class="profile-form-section">
+            <h2>Personal identity</h2>
+            <p class="form-section-description">The details that make your profile yours.</p>
+
+            <div class="form-field">
+                <label for="{{ form.display_name.id_for_label }}">Display name</label>
+                {{ form.display_name }}
+                {{ form.display_name.errors }}
+            </div>
+
+            <div class="form-field">
+                <label for="{{ form.bio.id_for_label }}">About you</label>
+                {{ form.bio }}
+                <span class="field-hint">Share a little about yourself. Maximum 300 characters.</span>
+                {{ form.bio.errors }}
+            </div>
+
+            <div class="form-field">
+                <label for="{{ form.profile_photo.id_for_label }}">Profile photo</label>
+                {{ form.profile_photo }}
+                <span class="field-hint">Choose a photo directly from your device.</span>
+                {{ form.profile_photo.errors }}
+                <div class="current-photo-preview" id="photo-preview">
+                    {% if profile.profile_photo %}
+                        <img id="preview-image" src="{{ profile.profile_photo.url }}" alt="Profile photo preview">
+                        <span id="preview-label">Current profile photo</span>
+                    {% else %}
+                        <img id="preview-image" src="" alt="Profile photo preview" hidden>
+                        <span id="preview-label">Your selected photo will appear here.</span>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <div class="profile-form-section">
+            <h2>More about you</h2>
+            <p class="form-section-description">Help people discover your world.</p>
+
+            <div class="form-field">
+                <label for="{{ form.location.id_for_label }}">Location</label>
+                {{ form.location }}
+                {{ form.location.errors }}
+            </div>
+
+            <div class="form-field">
+                <label for="{{ form.website.id_for_label }}">Website</label>
+                {{ form.website }}
+                {{ form.website.errors }}
+            </div>
+        </div>
+
+        <div class="profile-form-section privacy-form-section">
+            <div>
+                <h2>Account privacy</h2>
+                <p class="form-section-description">Choose how people can discover your profile.</p>
+            </div>
+
+            <label class="privacy-toggle-row" for="{{ form.is_private.id_for_label }}">
+                <span>
+                    <strong>Private account</strong>
+                    <small>Keep your profile private. Public content visibility and follow-request enforcement will be implemented with the social privacy system.</small>
+                </span>
+                {{ form.is_private }}
+            </label>
+            {{ form.is_private.errors }}
+        </div>
+
+        <div class="profile-form-actions">
+            <a href="{% url 'profile' %}" class="profile-cancel-button">Cancel</a>
+            <button type="submit" class="profile-save-button">Save changes</button>
+        </div>
+    </form>
+</section>
+{% endblock %}
+
+
+

@@ -1,0 +1,88 @@
+﻿{% extends 'base.html' %}
+{% block title %}My Profile | FRENDER{% endblock %}
+
+{% block content %}
+<section class="profile-page">
+    <div class="profile-cover">
+        <div class="cover-orbit cover-orbit-one"></div>
+        <div class="cover-orbit cover-orbit-two"></div>
+        <span class="cover-label">YOUR CREATIVE UNIVERSE</span>
+    </div>
+
+    <div class="profile-main">
+        <div class="profile-heading">
+            <div class="profile-avatar">
+                {% if profile.profile_photo %}
+                    <img src="{{ profile.profile_photo.url }}" alt="{{ profile.user.username }}'s profile photo">
+                {% else %}
+                    <span>{{ profile.user.username|first|upper }}</span>
+                {% endif %}
+            </div>
+
+            <div class="profile-heading-actions">
+                <a href="{% url 'edit_profile' %}" class="profile-edit-button">Edit Profile</a>
+            </div>
+        </div>
+
+        <div class="profile-identity">
+            <h1>{{ profile.display_name|default:profile.user.username }}</h1>
+            <p class="profile-username">@{{ profile.user.username }}</p>
+
+            {% if profile.bio %}
+                <p class="profile-bio">{{ profile.bio }}</p>
+            {% else %}
+                <p class="profile-bio profile-empty">Your universe is waiting for your story.</p>
+            {% endif %}
+        </div>
+
+        <div class="profile-details">
+            {% if profile.location %}
+                <span><span class="detail-symbol">⌖</span>{{ profile.location }}</span>
+            {% endif %}
+
+            {% if profile.website %}
+                <a href="{{ profile.website }}" target="_blank" rel="noopener noreferrer">
+                    <span class="detail-symbol">↗</span>{{ profile.website }}
+                </a>
+            {% endif %}
+
+            <span>
+                <span class="detail-symbol">◷</span>
+                Joined {{ profile.user.date_joined|date:"F Y" }}
+            </span>
+        </div>
+
+        <div class="profile-stats">
+            <div class="profile-stat">
+                <strong>0</strong>
+                <span>Posts</span>
+            </div>
+            <div class="profile-stat">
+                <strong>0</strong>
+                <span>Followers</span>
+            </div>
+            <div class="profile-stat">
+                <strong>0</strong>
+                <span>Following</span>
+            </div>
+        </div>
+
+        <div class="profile-privacy">
+            <span class="privacy-indicator"></span>
+            {% if profile.is_private %}
+                Private account
+            {% else %}
+                Public account
+            {% endif %}
+        </div>
+
+        <div class="profile-content-placeholder">
+            <span class="profile-content-icon">✧</span>
+            <h2>Your story starts here.</h2>
+            <p>Your posts and creative moments will appear here.</p>
+        </div>
+    </div>
+</section>
+{% endblock %}
+
+

@@ -21,31 +21,10 @@ def register_view(request):
 
         if form.is_valid():
             user = form.save(commit=False)
-            user.is_active = False
+            user.is_active = True
             user.save()
 
-            uid = urlsafe_base64_encode(force_bytes(user.pk))
-            token = default_token_generator.make_token(user)
-
-            verification_url = request.build_absolute_uri(
-                reverse('verify_email', kwargs={
-                    'uidb64': uid,
-                    'token': token
-                })
-            )
-
-            send_mail(
-                'Verify your FRENDER account',
-                f'Welcome to FRENDER!\n\n'
-                f'Please verify your email address using this link:\n\n'
-                f'{verification_url}\n\n'
-                f'If you did not create this account, you can ignore this email.',
-                settings.DEFAULT_FROM_EMAIL,
-                [user.email],
-                fail_silently=False,
-            )
-
-            return redirect('verification_pending')
+            return redirect('login')
     else:
         form = FRENDERRegistrationForm()
 

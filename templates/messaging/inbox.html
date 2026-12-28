@@ -1,0 +1,55 @@
+﻿{% extends 'base.html' %}
+{% block title %}Messages | FRENDER{% endblock %}
+
+{% block content %}
+<section class="messaging-page">
+    <div class="messaging-heading">
+        <p>YOUR PRIVATE SPACE</p>
+        <h1>Messages</h1>
+        <span>Conversations with your people.</span>
+    </div>
+
+    <div class="inbox-panel">
+        <div class="inbox-header">
+            <h2>Your conversations</h2>
+            <span>{{ conversations|length }} conversations</span>
+        </div>
+
+        <div class="conversation-list">
+            {% for conversation in conversations %}
+                {% with other=conversation.participants.all %}
+                    <a href="{% url 'conversation' conversation.id %}" class="conversation-item">
+                        <div class="conversation-avatar">
+                            {{ conversation.id }}
+                        </div>
+                        <div class="conversation-info">
+                            {% for participant in other %}
+                                {% if participant != request.user %}
+                                    <h3>{{ participant.username }}</h3>
+                                {% endif %}
+                            {% endfor %}
+                            <p>
+                                {% with latest=conversation.messages.last %}
+                                    {% if latest %}
+                                        {{ latest.body|truncatechars:65 }}
+                                    {% else %}
+                                        Start your conversation.
+                                    {% endif %}
+                                {% endwith %}
+                            </p>
+                        </div>
+                        <span class="conversation-arrow">›</span>
+                    </a>
+                {% endwith %}
+            {% empty %}
+                <div class="inbox-empty">
+                    <span>✧</span>
+                    <h2>Your conversations begin here.</h2>
+                    <p>When you connect with someone and start a conversation, it will appear here.</p>
+                    <a href="{% url 'explore' %}">Discover people</a>
+                </div>
+            {% endfor %}
+        </div>
+    </div>
+</section>
+{% endblock %}

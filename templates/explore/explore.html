@@ -1,0 +1,77 @@
+﻿{% extends 'base.html' %}
+{% block title %}Explore | FRENDER{% endblock %}
+
+{% block content %}
+<section class="explore-page">
+    <div class="explore-header">
+        <p class="explore-eyebrow">DISCOVER YOUR UNIVERSE</p>
+        <h1>Find your people.</h1>
+        <p>Discover creators, stories and people who share your interests.</p>
+    </div>
+
+    <form method="get" action="{% url 'explore' %}" class="explore-search">
+        <input
+            type="search"
+            name="q"
+            value="{{ query }}"
+            placeholder="Search people by name, username or bio..."
+            aria-label="Search creators"
+        >
+        <button type="submit">Search</button>
+    </form>
+
+    <div class="explore-section-heading">
+        <div>
+            <span>THE FRENDER COMMUNITY</span>
+            <h2>{% if query %}Search results{% else %}Discover creators{% endif %}</h2>
+        </div>
+        <span class="creator-count">{{ creators|length }} creators</span>
+    </div>
+
+    <div class="creator-grid">
+        {% for creator in creators %}
+            <article class="creator-card">
+                <div class="creator-card-cover"></div>
+                <div class="creator-card-content">
+                    <div class="creator-avatar">
+                        {% if creator.profile_photo %}
+                            <img src="{{ creator.profile_photo.url }}" alt="{{ creator.user.username }}">
+                        {% else %}
+                            <span>{{ creator.user.username|first|upper }}</span>
+                        {% endif %}
+                    </div>
+
+                    <h3>{{ creator.display_name|default:creator.user.username }}</h3>
+                    <p class="creator-username">@{{ creator.user.username }}</p>
+
+                    <p class="creator-bio">
+                        {{ creator.bio|default:"A new universe waiting to be discovered."|truncatechars:100 }}
+                    </p>
+
+                    {% if creator.location %}
+                        <span class="creator-location">{{ creator.location }}</span>
+                    {% endif %}
+
+                    <form method="post" action="{% url 'start_conversation' creator.user.id %}" class="creator-message-form">
+                        {% csrf_token %}
+                        <button type="submit" class="creator-message-button">Message</button>
+                    </form>
+                </div>
+            </article>
+        {% empty %}
+            <div class="explore-empty">
+                <span>✧</span>
+                <h3>{% if query %}No creators found{% else %}Your discovery starts here{% endif %}</h3>
+                <p>
+                    {% if query %}
+                        Try another name or search term.
+                    {% else %}
+                        There are no other public profiles to discover yet. Check back as the community grows.
+                    {% endif %}
+                </p>
+            </div>
+        {% endfor %}
+    </div>
+</section>
+{% endblock %}
+

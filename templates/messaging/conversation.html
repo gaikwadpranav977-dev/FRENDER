@@ -1,0 +1,59 @@
+﻿python manage.py check{% extends 'base.html' %}
+{% block title %}Chat | FRENDER{% endblock %}
+
+{% block content %}
+<section class="chat-page">
+    <div class="chat-panel">
+        <header class="chat-header">
+            <a href="{% url 'inbox' %}" class="chat-back">←</a>
+            <div class="chat-person-avatar">
+                {% if other_participant %}
+                    {{ other_participant.username|first|upper }}
+                {% else %}
+                    ?
+                {% endif %}
+            </div>
+            <div>
+                <h1>
+                    {% if other_participant %}
+                        {{ other_participant.username }}
+                    {% else %}
+                        Conversation
+                    {% endif %}
+                </h1>
+                <p>Private conversation</p>
+            </div>
+        </header>
+
+        <div class="chat-messages" id="chat-messages">
+            {% for message in messages %}
+                <div class="message-row {% if message.sender == request.user %}message-mine{% else %}message-theirs{% endif %}">
+                    <div class="message-bubble">
+                        <p>{{ message.body }}</p>
+                        <span>{{ message.created_at|date:"M d, H:i" }}</span>
+                    </div>
+                </div>
+            {% empty %}
+                <div class="chat-empty">
+                    <span>✧</span>
+                    <p>This is the beginning of your conversation.</p>
+                </div>
+            {% endfor %}
+        </div>
+
+        <form method="post" class="chat-composer">
+            {% csrf_token %}
+            <input
+                type="text"
+                name="body"
+                maxlength="5000"
+                placeholder="Write a message..."
+                aria-label="Message"
+                required
+                autocomplete="off"
+            >
+            <button type="submit">Send</button>
+        </form>
+    </div>
+</section>
+{% endblock %}
