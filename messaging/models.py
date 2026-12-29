@@ -1,4 +1,5 @@
-﻿from django.conf import settings
+import uuid
+from django.conf import settings
 from django.db import models
 
 
@@ -37,3 +38,53 @@ class Message(models.Model):
 
     def __str__(self):
         return f"Message from {self.sender.username}"
+
+class Call(models.Model):
+    class CallType(models.TextChoices):
+        AUDIO = 'audio', 'Voice'
+        VIDEO = 'video', 'Video'
+
+    class Status(models.TextChoices):
+        RINGING = 'ringing', 'Ringing'
+        ANSWERED = 'answered', 'Answered'
+        COMPLETED = 'completed', 'Completed'
+        REJECTED = 'rejected', 'Rejected'
+        MISSED = 'missed', 'Missed'
+        FAILED = 'failed', 'Failed'
+        CANCELLED = 'cancelled', 'Cancelled'
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    conversation = models.ForeignKey(
+        Conversation,
+        on_delete=models.CASCADE,
+        related_name='calls'
+    )
+    caller = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name='calls_made'
+    )
+    recipient = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name='calls_received'
+    )
+    call_type = models.CharField(
+        max_length=10,
+        choices=CallType.choices
+    )
+    status = models.CharField(
+        max_length=12,
+        choices=Status.choices,
+        default=Status.RINGING
+    )
+    started_at = models.DateTimeField(auto_now_add=True)
+    answered_at = models.DateTimeField(null=True, blank=True)
+    ended_at = models.DateTimeField(null=True, blank=True)
+    duration = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        ordering = ['-started_at']
+
+    def __str__(self):
+        return f'{self.get_call_type_display()} call ({self.status})'

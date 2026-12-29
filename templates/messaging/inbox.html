@@ -1,4 +1,4 @@
-﻿{% extends 'base.html' %}
+{% extends 'base.html' %}
 {% block title %}Messages | FRENDER{% endblock %}
 
 {% block content %}
@@ -47,6 +47,57 @@
                     <h2>Your conversations begin here.</h2>
                     <p>When you connect with someone and start a conversation, it will appear here.</p>
                     <a href="{% url 'explore' %}">Discover people</a>
+                </div>
+            {% endfor %}
+        </div>
+    </div>
+
+    <div class="inbox-panel call-history-panel">
+        <div class="inbox-header">
+            <h2>Call history</h2>
+            <span>{{ call_history|length }} recent calls</span>
+        </div>
+
+        <div class="call-history-list">
+            {% for call in call_history %}
+                <div class="call-history-item">
+                    <div class="call-history-icon">
+                        {% if call.call_type == 'video' %}▣{% else %}☎{% endif %}
+                    </div>
+
+                    <div class="call-history-info">
+                        <h3>
+                            {% if call.caller_id == request.user.id %}
+                                {{ call.recipient.username }}
+                            {% else %}
+                                {{ call.caller.username }}
+                            {% endif %}
+                        </h3>
+
+                        <p>
+                            {% if call.caller_id == request.user.id %}
+                                Outgoing
+                            {% else %}
+                                Incoming
+                            {% endif %}
+                            {{ call.get_call_type_display }} call
+                        </p>
+
+                        <span>{{ call.started_at|date:"M j, Y · g:i A" }}</span>
+                    </div>
+
+                    <div class="call-history-status {% if call.status == 'missed' or call.status == 'rejected' or call.status == 'failed' %}is-missed{% endif %}">
+                        <strong>{{ call.get_status_display }}</strong>
+                        {% if call.status == 'completed' %}
+                            <span>{{ call.duration|default:0 }} sec</span>
+                        {% endif %}
+                    </div>
+                </div>
+            {% empty %}
+                <div class="inbox-empty call-history-empty">
+                    <span>◷</span>
+                    <h2>No calls yet</h2>
+                    <p>Your voice and video call history will appear here.</p>
                 </div>
             {% endfor %}
         </div>

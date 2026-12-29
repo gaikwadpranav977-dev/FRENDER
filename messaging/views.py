@@ -1,9 +1,9 @@
-﻿from django.contrib.auth.decorators import login_required
+from django.contrib.auth.decorators import login_required
 from django.db.models import Q
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 
-from .models import Conversation, Message
+from .models import Call, Conversation, Message
 
 
 @login_required
@@ -14,10 +14,19 @@ def inbox_view(request):
         .prefetch_related('participants', 'messages')
     )
 
+    call_history = (
+        Call.objects
+        .filter(Q(caller=request.user) | Q(recipient=request.user))
+        .select_related('caller', 'recipient', 'conversation')[:30]
+    )
+
     return render(
         request,
         'messaging/inbox.html',
-        {'conversations': conversations}
+        {
+            'conversations': conversations,
+            'call_history': call_history,
+        }
     )
 
 
