@@ -93,3 +93,38 @@ class Call(models.Model):
 
     def __str__(self):
         return f'{self.get_call_type_display()} call ({self.status})'
+
+class MessageReaction(models.Model):
+    REACTION_CHOICES = [
+        ('❤️', 'Love'),
+        ('😂', 'Laugh'),
+        ('😮', 'Wow'),
+        ('😢', 'Sad'),
+        ('👍', 'Like'),
+        ('🔥', 'Fire'),
+    ]
+
+    message = models.ForeignKey(
+        Message,
+        on_delete=models.CASCADE,
+        related_name='reactions'
+    )
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name='frender_message_reactions'
+    )
+    emoji = models.CharField(max_length=8, choices=REACTION_CHOICES)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=['message', 'user'],
+                name='unique_user_message_reaction'
+            )
+        ]
+        ordering = ['created_at']
+
+    def __str__(self):
+        return f'{self.user.username}: {self.emoji}'

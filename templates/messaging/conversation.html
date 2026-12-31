@@ -79,6 +79,25 @@
                             <span class="message-receipt" data-message-id="{{ message.id }}">{% if message.read_at or message.is_read %}Seen{% elif message.delivered_at %}Delivered{% else %}Sent{% endif %}</span>
                         {% endif %}
                     </div>
+                    {% if not message.is_view_once %}
+                        <div class="message-reaction-area" data-message-id="{{ message.id }}">
+                            <div class="message-reaction-picker">
+                                {% for emoji, label in reaction_choices %}
+                                    <button type="button"
+                                            class="message-reaction-button{% for reaction in message.reactions.all %}{% if reaction.user_id == request.user.id and reaction.emoji == emoji %} is-active{% endif %}{% endfor %}"
+                                            data-message-id="{{ message.id }}"
+                                            data-emoji="{{ emoji }}"
+                                            aria-label="{{ label }}">{{ emoji }}</button>
+                                {% endfor %}
+                            </div>
+                            <div class="message-reaction-summary">
+                                {% for reaction in message.reactions.all %}
+                                    <span class="message-reaction-chip{% if reaction.user_id == request.user.id %} is-own{% endif %}"
+                                          title="{{ reaction.user.username }}">{{ reaction.emoji }}</span>
+                                {% endfor %}
+                            </div>
+                        </div>
+                    {% endif %}
                 </div>
             {% empty %}
                 <div class="chat-empty" id="chat-empty">
@@ -222,6 +241,77 @@ document.addEventListener('DOMContentLoaded', function () {
             receiptElement.textContent = nextStatus;
         }
     }
+    const reactionEmojis = ['❤️', '😂', '😮', '😢', '👍', '🔥'];
+
+    function createReactionArea(messageId, reactions = []) {
+        const area = document.createElement('div');
+        area.className = 'message-reaction-area';
+        area.dataset.messageId = messageId;
+
+        const picker = document.createElement('div');
+        picker.className = 'message-reaction-picker';
+
+        reactionEmojis.forEach(emoji => {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'message-reaction-button';
+            button.dataset.messageId = messageId;
+            button.dataset.emoji = emoji;
+            button.textContent = emoji;
+            button.setAttribute('aria-label', 'React with ' + emoji);
+
+            if (reactions.some(item =>
+                Number(item.user_id) === currentUserId &&
+                item.emoji === emoji
+            )) {
+                button.classList.add('is-active');
+            }
+
+            picker.appendChild(button);
+        });
+
+        const summary = document.createElement('div');
+        summary.className = 'message-reaction-summary';
+
+        reactions.forEach(item => {
+            const chip = document.createElement('span');
+            chip.className = 'message-reaction-chip';
+
+            if (Number(item.user_id) === currentUserId) {
+                chip.classList.add('is-own');
+            }
+
+            chip.textContent = item.emoji;
+            chip.title = item.username;
+            summary.appendChild(chip);
+        });
+
+        area.append(picker, summary);
+        return area;
+    }
+
+    function updateReactionArea(reactionData) {
+        const row = container.querySelector(
+            `.message-row[data-message-id="${reactionData.message_id}"]`
+        );
+
+        if (!row) return;
+
+        const existing = row.querySelector('.message-reaction-area');
+        if (existing) existing.remove();
+
+        const bubble = row.querySelector('.message-bubble');
+
+        // View Once messages never receive reaction controls.
+        if (!bubble || bubble.querySelector('.view-once-tile')) return;
+
+        row.appendChild(
+            createReactionArea(
+                reactionData.message_id,
+                reactionData.reactions || []
+            )
+        );
+    }
     function renderMessage(message) {
         const empty = document.getElementById('chat-empty');
         if (empty) empty.remove();
@@ -297,11 +387,32 @@ document.addEventListener('DOMContentLoaded', function () {
         }
 
         row.appendChild(bubble);
+
+        if (!message.is_view_once) {
+            row.appendChild(createReactionArea(message.id, []));
+        }
+
         container.appendChild(row);
         scrollToBottom();
     }
     // One handler supports both existing and newly received view-once photos.
     container.addEventListener('click', async event => {
+        const reactionButton = event.target.closest('.message-reaction-button');
+
+        if (reactionButton) {
+            if (!socket || socket.readyState !== WebSocket.OPEN) {
+                status.textContent = 'Reconnect to react to messages.';
+                return;
+            }
+
+            socket.send(JSON.stringify({
+                type: 'message_reaction',
+                message_id: Number(reactionButton.dataset.messageId),
+                emoji: reactionButton.dataset.emoji
+            }));
+            return;
+        }
+
         const openButton = event.target.closest('.view-once-open');
         if (!openButton || openButton.disabled) return;
 
@@ -710,6 +821,9 @@ document.addEventListener('DOMContentLoaded', function () {
                     }
                 }
 
+                if (data.type === 'reaction_update') {
+                    updateReactionArea(data.reaction);
+                }
                 if (data.type === 'message_receipt') {
                     const receipt = data.receipt;
                     if (Number(receipt.sender_id) === currentUserId) {

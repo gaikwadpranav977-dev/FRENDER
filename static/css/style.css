@@ -2213,3 +2213,82 @@ a {
     color: var(--muted);
     font-size: 12px;
 }
+
+
+/* FRENDER MESSAGE REACTIONS */
+.message-row {
+    flex-direction: column;
+    gap: 5px;
+}
+
+.message-mine {
+    align-items: flex-end;
+}
+
+.message-theirs {
+    align-items: flex-start;
+}
+
+.message-reaction-area {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    max-width: 100%;
+    padding: 0 3px;
+}
+
+.message-reaction-picker {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+}
+
+.message-reaction-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 27px;
+    height: 27px;
+    padding: 0;
+    border: 1px solid var(--border);
+    border-radius: 50%;
+    background: var(--surface-light);
+    font-size: 14px;
+    cursor: pointer;
+    transition: transform .18s ease, border-color .18s ease,
+                background .18s ease;
+}
+
+.message-reaction-button:hover {
+    transform: translateY(-2px) scale(1.08);
+    border-color: #9272ff;
+}
+
+.message-reaction-button.is-active {
+    background: rgba(146, 114, 255, .22);
+    border-color: #9272ff;
+}
+
+.message-reaction-summary {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+}
+
+.message-reaction-chip {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 25px;
+    height: 23px;
+    padding: 0 5px;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    background: var(--surface-light);
+    font-size: 12px;
+}
+
+.message-reaction-chip.is-own {
+    border-color: rgba(146, 114, 255, .65);
+    background: rgba(146, 114, 255, .16);
+}

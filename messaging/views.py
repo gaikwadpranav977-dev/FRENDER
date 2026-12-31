@@ -12,7 +12,7 @@ from channels.layers import get_channel_layer
 from asgiref.sync import async_to_sync
 from PIL import Image
 
-from .models import Call, Conversation, Message
+from .models import Call, Conversation, Message, MessageReaction
 
 
 @login_required
@@ -63,7 +63,7 @@ def conversation_view(request, conversation_id):
             conversation_id=conversation.pk
         )
 
-    messages = conversation.messages.select_related('sender')
+    messages = conversation.messages.select_related('sender').prefetch_related('reactions__user')
 
     unread_messages = list(
         messages.filter(is_read=False).exclude(sender=request.user)
@@ -108,6 +108,7 @@ def conversation_view(request, conversation_id):
         {
             'conversation': conversation,
             'messages': messages,
+            'reaction_choices': MessageReaction.REACTION_CHOICES,
             'other_participant': other_participant,
         }
     )

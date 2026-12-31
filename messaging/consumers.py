@@ -3,10 +3,8 @@ import uuid
 from channels.db import database_sync_to_async
 from channels.generic.websocket import AsyncJsonWebsocketConsumer
 from django.utils import timezone
-
-from .models import Call, Conversation, Message
-
-
+from django.db import transaction
+from .models import Call, Conversation, Message, MessageReaction
 @database_sync_to_async
 def user_can_access_conversation(conversation_id, user):
     return Conversation.objects.filter(
@@ -205,6 +203,59 @@ def mark_conversation_read(conversation_id, reader_id):
 
     return receipts
 
+
+
+@database_sync_to_async
+def toggle_message_reaction(message_id, conversation_id, user, emoji):
+    allowed_emojis = {choice[0] for choice in MessageReaction.REACTION_CHOICES}
+
+    if emoji not in allowed_emojis:
+        return None
+
+    with transaction.atomic():
+        message = Message.objects.filter(
+            pk=message_id,
+            conversation_id=conversation_id,
+            is_view_once=False
+        ).first()
+
+        if not message:
+            return None
+
+        reaction = MessageReaction.objects.filter(
+            message=message,
+            user=user
+        ).first()
+
+        if reaction and reaction.emoji == emoji:
+            reaction.delete()
+        elif reaction:
+            reaction.emoji = emoji
+            reaction.save(update_fields=['emoji'])
+        else:
+            MessageReaction.objects.create(
+                message=message,
+                user=user,
+                emoji=emoji
+            )
+
+        reactions = list(
+            MessageReaction.objects.filter(message=message)
+            .select_related('user')
+            .order_by('created_at')
+        )
+
+        return {
+            'message_id': message.pk,
+            'reactions': [
+                {
+                    'user_id': item.user_id,
+                    'username': item.user.username,
+                    'emoji': item.emoji,
+                }
+                for item in reactions
+            ]
+        }
 class ChatConsumer(AsyncJsonWebsocketConsumer):
     # Local-development presence tracker; one set per connected user.
     active_connections = {}
@@ -318,6 +369,29 @@ class ChatConsumer(AsyncJsonWebsocketConsumer):
                     {'type': 'message_receipt', 'receipt': receipt}
                 )
             return
+        if action_type == 'message_reaction':
+            message_id = content.get('message_id')
+            emoji = content.get('emoji')
+
+            if type(message_id) is not int or not isinstance(emoji, str):
+                return
+
+            reaction_data = await toggle_message_reaction(
+                message_id,
+                self.conversation_id,
+                user,
+                emoji
+            )
+
+            if reaction_data:
+                await self.channel_layer.group_send(
+                    self.group_name,
+                    {
+                        'type': 'reaction_update',
+                        'reaction': reaction_data,
+                    }
+                )
+            return
         if action_type == 'chat_message':
             body = content.get('body', '')
             if not isinstance(body, str):
@@ -396,6 +470,11 @@ class ChatConsumer(AsyncJsonWebsocketConsumer):
             'type': 'message', 'message': event['message']
         })
 
+    async def reaction_update(self, event):
+        await self.send_json({
+            'type': 'reaction_update',
+            'reaction': event['reaction'],
+        })
     async def message_receipt(self, event):
         await self.send_json({
             'type': 'message_receipt',
