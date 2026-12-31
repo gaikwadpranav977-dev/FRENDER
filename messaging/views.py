@@ -190,22 +190,62 @@ def upload_chat_image_view(request, conversation_id):
         )
 
     is_view_once = request.POST.get('is_view_once') == 'true'
+    reply_to_raw = request.POST.get('reply_to_id', '').strip()
+
+    reply_to = None
+    if reply_to_raw:
+        if is_view_once:
+            return JsonResponse(
+                {'error': 'View Once photos cannot be sent as replies.'},
+                status=400
+            )
+
+        try:
+            reply_to_id = int(reply_to_raw)
+        except (TypeError, ValueError):
+            return JsonResponse(
+                {'error': 'Invalid reply target.'},
+                status=400
+            )
+
+        reply_to = Message.objects.filter(
+            pk=reply_to_id,
+            conversation=conversation,
+            is_view_once=False
+        ).select_related('sender').first()
+
+        if not reply_to:
+            return JsonResponse(
+                {'error': 'That message cannot be replied to.'},
+                status=400
+            )
 
     message = Message.objects.create(
         conversation=conversation,
         sender=request.user,
         body=body,
         image=uploaded_image,
-        is_view_once=is_view_once
+        is_view_once=is_view_once,
+        reply_to=reply_to
     )
 
     conversation.save()
+
+    reply_data = None
+    if reply_to:
+        reply_data = {
+            'id': reply_to.pk,
+            'sender_username': reply_to.sender.username,
+            'body': reply_to.body[:180],
+            'has_image': bool(reply_to.image),
+        }
 
     message_data = {
         'id': message.pk,
         'sender_id': request.user.pk,
         'sender_username': request.user.username,
         'body': message.body,
+        'reply_to': reply_data,
         'image_url': (
             None if message.is_view_once
             else reverse('chat_image', args=[message.pk])

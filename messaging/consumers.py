@@ -25,20 +25,52 @@ def get_other_participant_id(conversation_id, user):
 
 
 @database_sync_to_async
-def save_chat_message(conversation_id, user, body):
+def save_chat_message(conversation_id, user, body, reply_to_id=None):
     conversation = Conversation.objects.get(
         pk=conversation_id, participants=user
     )
+
+    reply_to = None
+    if reply_to_id is not None:
+        if type(reply_to_id) is not int or reply_to_id < 1:
+            return {'error': 'Invalid reply target.'}
+
+        reply_to = Message.objects.filter(
+            pk=reply_to_id,
+            conversation=conversation,
+            is_view_once=False
+        ).select_related('sender').first()
+
+        if not reply_to:
+            return {
+                'error': 'That message cannot be replied to.'
+            }
+
     message = Message.objects.create(
-        conversation=conversation, sender=user, body=body
+        conversation=conversation,
+        sender=user,
+        body=body,
+        reply_to=reply_to
     )
+
     conversation.updated_at = timezone.now()
     conversation.save(update_fields=['updated_at'])
+
+    reply_data = None
+    if reply_to:
+        reply_data = {
+            'id': reply_to.pk,
+            'sender_username': reply_to.sender.username,
+            'body': reply_to.body[:180],
+            'has_image': bool(reply_to.image),
+        }
+
     return {
         'id': message.pk,
         'sender_id': user.pk,
         'sender_username': user.username,
         'body': message.body,
+        'reply_to': reply_data,
         'created_at': message.created_at.isoformat(),
     }
 
@@ -400,13 +432,22 @@ class ChatConsumer(AsyncJsonWebsocketConsumer):
             if not body or len(body) > 5000:
                 await self.send_json({
                     'type': 'error',
-                    'message': 'Message must contain 1–5000 characters.'
+                    'message': 'Message must contain 1â€“5000 characters.'
                 })
                 return
 
+            reply_to_id = content.get('reply_to_id')
             message_data = await save_chat_message(
-                self.conversation_id, user, body
+                self.conversation_id, user, body, reply_to_id
             )
+
+            if message_data.get('error'):
+                await self.send_json({
+                    'type': 'error',
+                    'message': message_data['error']
+                })
+                return
+
             await self.channel_layer.group_send(
                 self.group_name,
                 {'type': 'chat_message', 'message': message_data}

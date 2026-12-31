@@ -2292,3 +2292,96 @@ a {
     border-color: rgba(146, 114, 255, .65);
     background: rgba(146, 114, 255, .16);
 }
+
+
+/* FRENDER MESSAGE REPLIES */
+.message-reply-action {
+    align-self: center;
+    padding: 5px 9px;
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    background: transparent;
+    color: var(--muted);
+    font-size: 11px;
+    cursor: pointer;
+}
+.message-reply-action:hover {
+    color: var(--text);
+    border-color: var(--violet);
+}
+.message-reply-preview {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    width: 100%;
+    margin: 0 0 9px;
+    padding: 8px 10px;
+    border: 0;
+    border-left: 3px solid var(--violet);
+    border-radius: 5px;
+    background: rgba(146,114,255,.12);
+    color: var(--text);
+    text-align: left;
+    cursor: pointer;
+}
+.message-reply-preview strong {
+    color: var(--violet);
+    font-size: 11px;
+}
+.message-reply-preview span {
+    overflow: hidden;
+    font-size: 12px;
+    text-overflow: ellipsis;
+    overflow-wrap: anywhere;
+}
+.chat-reply-composer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 18px;
+    border-top: 1px solid var(--border);
+    background: var(--surface-light);
+}
+.chat-reply-composer[hidden] { display: none; }
+.chat-reply-composer > div {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+}
+.chat-reply-composer strong {
+    color: var(--violet);
+    font-size: 12px;
+}
+.chat-reply-composer span {
+    overflow: hidden;
+    color: var(--muted);
+    font-size: 12px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.chat-reply-composer button {
+    flex: 0 0 auto;
+    width: 32px;
+    height: 32px;
+    border: 1px solid var(--border);
+    border-radius: 50%;
+    background: transparent;
+    color: var(--text);
+    font-size: 20px;
+    cursor: pointer;
+}
+.message-highlight .message-bubble {
+    outline: 2px solid var(--violet);
+    outline-offset: 4px;
+    animation: message-reply-highlight 2.2s ease;
+}
+@keyframes message-reply-highlight {
+    0%, 100% { box-shadow: 0 0 0 rgba(146,114,255,0); }
+    25%, 65% { box-shadow: 0 0 22px rgba(146,114,255,.4); }
+}
+@media (max-width: 600px) {
+    .chat-reply-composer { padding: 10px 12px; }
+    .message-reply-action { font-size: 10px; padding: 5px 7px; }
+}

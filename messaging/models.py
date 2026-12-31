@@ -30,6 +30,13 @@ class Message(models.Model):
         related_name='frender_messages'
     )
     body = models.TextField(max_length=5000, blank=True)
+    reply_to = models.ForeignKey(
+        'self',
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name='replies'
+    )
     image = models.ImageField(upload_to='chat_images/', blank=True, null=True)
     created_at = models.DateTimeField(auto_now_add=True)
     is_read = models.BooleanField(default=False)
@@ -96,12 +103,12 @@ class Call(models.Model):
 
 class MessageReaction(models.Model):
     REACTION_CHOICES = [
-        ('❤️', 'Love'),
-        ('😂', 'Laugh'),
-        ('😮', 'Wow'),
-        ('😢', 'Sad'),
-        ('👍', 'Like'),
-        ('🔥', 'Fire'),
+        ('â¤ï¸', 'Love'),
+        ('ðŸ˜‚', 'Laugh'),
+        ('ðŸ˜®', 'Wow'),
+        ('ðŸ˜¢', 'Sad'),
+        ('ðŸ‘', 'Like'),
+        ('ðŸ”¥', 'Fire'),
     ]
 
     message = models.ForeignKey(

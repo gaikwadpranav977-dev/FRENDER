@@ -43,8 +43,14 @@
              data-current-user="{{ request.user.id }}"
              data-conversation-id="{{ conversation.id }}">
             {% for message in messages %}
-                <div class="message-row {% if message.sender_id == request.user.id %}message-mine{% else %}message-theirs{% endif %}" data-message-id="{{ message.id }}">
+                <div class="message-row {% if message.sender_id == request.user.id %}message-mine{% else %}message-theirs{% endif %}" data-message-id="{{ message.id }}" data-sender-username="{{ message.sender.username }}">
                     <div class="message-bubble{% if message.image %} message-image-bubble{% endif %}">
+                        {% if message.reply_to %}
+                            <button type="button" class="message-reply-preview" data-reply-target="{{ message.reply_to_id }}">
+                                <strong>{{ message.reply_to.sender.username }}</strong>
+                                <span>{% if message.reply_to.body %}{{ message.reply_to.body|truncatechars:100 }}{% elif message.reply_to.image %}Photo{% else %}Message{% endif %}</span>
+                            </button>
+                        {% endif %}
                         {% if message.image %}
                             {% if message.is_view_once %}
                                 <div class="view-once-tile">
@@ -80,6 +86,7 @@
                         {% endif %}
                     </div>
                     {% if not message.is_view_once %}
+                        <button type="button" class="message-reply-action" data-message-id="{{ message.id }}">Reply</button>
                         <div class="message-reaction-area" data-message-id="{{ message.id }}">
                             <div class="message-reaction-picker">
                                 {% for emoji, label in reaction_choices %}
@@ -108,6 +115,10 @@
         </div>
 
         <p id="chat-typing-indicator" class="chat-typing-indicator" hidden></p>
+        <div id="chat-reply-composer" class="chat-reply-composer" hidden>
+            <div><strong id="chat-reply-author"></strong><span id="chat-reply-text"></span></div>
+            <button type="button" id="chat-reply-cancel" aria-label="Cancel reply">&times;</button>
+        </div>
         <div id="chat-image-preview" class="chat-image-preview" hidden>
             <img id="chat-image-preview-img" alt="Selected photo preview">
             <button type="button" id="chat-image-remove" aria-label="Remove selected photo">&times;</button>
@@ -176,6 +187,11 @@ document.addEventListener('DOMContentLoaded', function () {
     const sendButton = document.getElementById('chat-send-button');
     const peerPresence = document.getElementById('chat-peer-presence');
     const typingIndicator = document.getElementById('chat-typing-indicator');
+    const replyComposer = document.getElementById('chat-reply-composer');
+    const replyAuthor = document.getElementById('chat-reply-author');
+    const replyText = document.getElementById('chat-reply-text');
+    const replyCancel = document.getElementById('chat-reply-cancel');
+    let activeReplyTarget = null;
 
     const overlay = document.getElementById('frender-call-overlay');
     const callStatus = document.getElementById('call-status');
@@ -312,6 +328,73 @@ document.addEventListener('DOMContentLoaded', function () {
             )
         );
     }
+    function clearReplyTarget() {
+        activeReplyTarget = null;
+        replyComposer.hidden = true;
+        replyAuthor.textContent = '';
+        replyText.textContent = '';
+    }
+
+    function setReplyTarget(row) {
+        if (!row || row.querySelector('.view-once-tile')) return;
+
+        const bubble = row.querySelector('.message-bubble');
+        if (!bubble) return;
+
+        activeReplyTarget = Number(row.dataset.messageId);
+        if (!Number.isSafeInteger(activeReplyTarget) || activeReplyTarget < 1) {
+            clearReplyTarget();
+            return;
+        }
+
+        const originalText = bubble.querySelector('p');
+        const originalImage = bubble.querySelector('.chat-message-image');
+
+        replyAuthor.textContent = row.dataset.senderUsername || 'Message';
+        replyText.textContent = originalImage
+            ? 'Photo'
+            : (originalText ? originalText.textContent : 'Message');
+        replyComposer.hidden = false;
+        input.focus();
+    }
+
+    function jumpToMessage(messageId) {
+        const target = container.querySelector(
+            `.message-row[data-message-id="${Number(messageId)}"]`
+        );
+
+        if (!target) {
+            status.textContent = 'Original message is not available in this conversation view.';
+            return;
+        }
+
+        target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        target.classList.remove('message-highlight');
+        void target.offsetWidth;
+        target.classList.add('message-highlight');
+        setTimeout(() => target.classList.remove('message-highlight'), 2400);
+    }
+
+    function createReplyPreview(reply) {
+        if (!reply || !reply.id) return null;
+
+        const preview = document.createElement('button');
+        preview.type = 'button';
+        preview.className = 'message-reply-preview';
+        preview.dataset.replyTarget = reply.id;
+
+        const author = document.createElement('strong');
+        author.textContent = reply.sender_username || 'Message';
+
+        const excerpt = document.createElement('span');
+        excerpt.textContent = reply.body || (reply.has_image ? 'Photo' : 'Message');
+
+        preview.append(author, excerpt);
+        return preview;
+    }
+
+    replyCancel.addEventListener('click', clearReplyTarget);
+
     function renderMessage(message) {
         const empty = document.getElementById('chat-empty');
         if (empty) empty.remove();
@@ -322,12 +405,18 @@ document.addEventListener('DOMContentLoaded', function () {
                 ? 'message-mine' : 'message-theirs');
 
         row.dataset.messageId = message.id;
+        row.dataset.senderUsername = message.sender_username || '';
 
         const bubble = document.createElement('div');
         bubble.className = 'message-bubble';
 
         if (message.image_url || message.is_view_once) {
             bubble.classList.add('message-image-bubble');
+        }
+
+        if (message.reply_to && !message.is_view_once) {
+            const replyPreview = createReplyPreview(message.reply_to);
+            if (replyPreview) bubble.appendChild(replyPreview);
         }
 
         if (message.is_view_once) {
@@ -389,6 +478,12 @@ document.addEventListener('DOMContentLoaded', function () {
         row.appendChild(bubble);
 
         if (!message.is_view_once) {
+            const replyButton = document.createElement('button');
+            replyButton.type = 'button';
+            replyButton.className = 'message-reply-action';
+            replyButton.dataset.messageId = message.id;
+            replyButton.textContent = 'Reply';
+            row.appendChild(replyButton);
             row.appendChild(createReactionArea(message.id, []));
         }
 
@@ -397,6 +492,19 @@ document.addEventListener('DOMContentLoaded', function () {
     }
     // One handler supports both existing and newly received view-once photos.
     container.addEventListener('click', async event => {
+        const replyButton = event.target.closest('.message-reply-action');
+        if (replyButton) {
+            const row = replyButton.closest('.message-row');
+            setReplyTarget(row);
+            return;
+        }
+
+        const replyPreview = event.target.closest('.message-reply-preview');
+        if (replyPreview) {
+            jumpToMessage(replyPreview.dataset.replyTarget);
+            return;
+        }
+
         const reactionButton = event.target.closest('.message-reaction-button');
 
         if (reactionButton) {
@@ -981,6 +1089,11 @@ document.addEventListener('DOMContentLoaded', function () {
         const body = input.value.trim();
         const imageFile = imageInput.files[0];
 
+        if (imageFile && activeReplyTarget && viewOnceToggle.checked) {
+            status.textContent = 'View Once photos cannot be sent as replies.';
+            return;
+        }
+
         if (imageFile) {
             if (!socket || socket.readyState !== WebSocket.OPEN) {
                 status.textContent = 'Reconnect to chat before sending a photo.';
@@ -990,6 +1103,9 @@ document.addEventListener('DOMContentLoaded', function () {
             const formData = new FormData();
             formData.append('image', imageFile);
             formData.append('body', body);
+            if (activeReplyTarget) {
+                formData.append('reply_to_id', String(activeReplyTarget));
+            }
             formData.append(
                 'is_view_once',
                 document.getElementById('view-once-input').checked ? 'true' : 'false'
@@ -1020,6 +1136,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 }
 
                 input.value = '';
+                clearReplyTarget();
                 imageInput.value = '';
                 viewOnceToggle.checked = false;
                 viewOnceLabel.hidden = true;
@@ -1045,9 +1162,11 @@ document.addEventListener('DOMContentLoaded', function () {
 
         socket.send(JSON.stringify({
             type: 'chat_message',
-            body: body
+            body: body,
+            reply_to_id: activeReplyTarget
         }));
 
+        clearReplyTarget();
         input.value = '';
         input.focus();
     });
