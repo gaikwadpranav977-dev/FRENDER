@@ -29,9 +29,14 @@ class Message(models.Model):
         on_delete=models.CASCADE,
         related_name='frender_messages'
     )
-    body = models.TextField(max_length=5000)
+    body = models.TextField(max_length=5000, blank=True)
+    image = models.ImageField(upload_to='chat_images/', blank=True, null=True)
     created_at = models.DateTimeField(auto_now_add=True)
     is_read = models.BooleanField(default=False)
+    delivered_at = models.DateTimeField(null=True, blank=True)
+    read_at = models.DateTimeField(null=True, blank=True)
+    is_view_once = models.BooleanField(default=False)
+    viewed_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         ordering = ['created_at']

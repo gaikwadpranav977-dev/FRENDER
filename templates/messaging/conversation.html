@@ -18,6 +18,7 @@
             <div class="chat-person-info">
                 <h1>{% if other_participant %}{{ other_participant.username }}{% else %}Conversation{% endif %}</h1>
                 <p id="chat-connection-status">Connecting...</p>
+                <p id="chat-peer-presence" class="chat-peer-presence">Checking presence...</p>
             </div>
 
             <div class="chat-call-actions">
@@ -42,10 +43,41 @@
              data-current-user="{{ request.user.id }}"
              data-conversation-id="{{ conversation.id }}">
             {% for message in messages %}
-                <div class="message-row {% if message.sender_id == request.user.id %}message-mine{% else %}message-theirs{% endif %}">
-                    <div class="message-bubble">
-                        <p>{{ message.body }}</p>
+                <div class="message-row {% if message.sender_id == request.user.id %}message-mine{% else %}message-theirs{% endif %}" data-message-id="{{ message.id }}">
+                    <div class="message-bubble{% if message.image %} message-image-bubble{% endif %}">
+                        {% if message.image %}
+                            {% if message.is_view_once %}
+                                <div class="view-once-tile">
+                                    <span class="view-once-symbol">◉</span>
+                                    {% if message.sender_id == request.user.id %}
+                                        <span class="view-once-status"
+                                              data-message-id="{{ message.id }}">
+                                            {% if message.viewed_at %}Opened{% else %}View once · Sent{% endif %}
+                                        </span>
+                                    {% elif message.viewed_at %}
+                                        <span class="view-once-status">Already opened</span>
+                                    {% else %}
+                                        <button type="button"
+                                                class="view-once-open"
+                                                data-image-url="{% url 'chat_image' message.id %}">
+                                            Open photo · View once
+                                        </button>
+                                    {% endif %}
+                                </div>
+                            {% else %}
+                                <img src="{% url 'chat_image' message.id %}"
+                                     alt="Chat photo"
+                                     class="chat-message-image"
+                                     loading="lazy">
+                            {% endif %}
+                        {% endif %}
+                        {% if message.body %}
+                            <p>{{ message.body }}</p>
+                        {% endif %}
                         <span>{{ message.created_at|date:"M d, H:i" }}</span>
+                        {% if message.sender_id == request.user.id %}
+                            <span class="message-receipt" data-message-id="{{ message.id }}">{% if message.read_at or message.is_read %}Seen{% elif message.delivered_at %}Delivered{% else %}Sent{% endif %}</span>
+                        {% endif %}
                     </div>
                 </div>
             {% empty %}
@@ -56,11 +88,26 @@
             {% endfor %}
         </div>
 
-        <form method="post" class="chat-composer" id="chat-composer">
+        <p id="chat-typing-indicator" class="chat-typing-indicator" hidden></p>
+        <div id="chat-image-preview" class="chat-image-preview" hidden>
+            <img id="chat-image-preview-img" alt="Selected photo preview">
+            <button type="button" id="chat-image-remove" aria-label="Remove selected photo">&times;</button>
+        </div>
+
+        <form method="post" class="chat-composer" id="chat-composer"
+              enctype="multipart/form-data">
             {% csrf_token %}
+            <input type="file" id="chat-image-input" name="image"
+                   accept="image/jpeg,image/png,image/webp" hidden>
+            <button type="button" id="chat-attach-button"
+                    title="Attach photo" aria-label="Attach photo">＋</button>
+            <label class="view-once-toggle" title="Photo disappears after one opening" hidden>
+                <input type="checkbox" id="view-once-input">
+                <span>View once</span>
+            </label>
             <input type="text" name="body" id="chat-message-input"
                    maxlength="5000" placeholder="Write a message..."
-                   aria-label="Message" required autocomplete="off">
+                   aria-label="Message" autocomplete="off">
             <button type="submit" id="chat-send-button">Send</button>
         </form>
     </div>
@@ -108,6 +155,8 @@ document.addEventListener('DOMContentLoaded', function () {
     const input = document.getElementById('chat-message-input');
     const status = document.getElementById('chat-connection-status');
     const sendButton = document.getElementById('chat-send-button');
+    const peerPresence = document.getElementById('chat-peer-presence');
+    const typingIndicator = document.getElementById('chat-typing-indicator');
 
     const overlay = document.getElementById('frender-call-overlay');
     const callStatus = document.getElementById('call-status');
@@ -124,10 +173,12 @@ document.addEventListener('DOMContentLoaded', function () {
     const otherUsername = document.getElementById('call-person-name').textContent.trim();
 
     const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
-    const socket = new WebSocket(
-        `${protocol}//${location.host}/ws/messages/${conversationId}/`
-    );
-
+    let socket = null;
+    let pageLeaving = false;
+    let reconnectAttempts = 0;
+    let reconnectTimer = null;
+    let typingTimer = null;
+    /* WebSocket is initialized by connectSocket(). */
     let peerConnection = null;
     let localStream = null;
     let activeCall = false;
@@ -150,6 +201,27 @@ document.addEventListener('DOMContentLoaded', function () {
         container.scrollTop = container.scrollHeight;
     }
 
+    function updateMessageReceipt(receipt) {
+        const receiptElement = document.querySelector(
+            `.message-receipt[data-message-id="${receipt.message_id}"]`
+        );
+
+        if (!receiptElement) return;
+
+        const statusOrder = {
+            'Sent': 1,
+            'Delivered': 2,
+            'Seen': 3
+        };
+
+        const nextStatus = receipt.status === 'seen'
+            ? 'Seen' : 'Delivered';
+
+        if ((statusOrder[nextStatus] || 0) >=
+            (statusOrder[receiptElement.textContent] || 0)) {
+            receiptElement.textContent = nextStatus;
+        }
+    }
     function renderMessage(message) {
         const empty = document.getElementById('chat-empty');
         if (empty) empty.remove();
@@ -159,23 +231,119 @@ document.addEventListener('DOMContentLoaded', function () {
             (Number(message.sender_id) === currentUserId
                 ? 'message-mine' : 'message-theirs');
 
+        row.dataset.messageId = message.id;
+
         const bubble = document.createElement('div');
         bubble.className = 'message-bubble';
 
-        const body = document.createElement('p');
-        body.textContent = message.body;
+        if (message.image_url || message.is_view_once) {
+            bubble.classList.add('message-image-bubble');
+        }
+
+        if (message.is_view_once) {
+            const tile = document.createElement('div');
+            tile.className = 'view-once-tile';
+
+            const symbol = document.createElement('span');
+            symbol.className = 'view-once-symbol';
+            symbol.textContent = '◉';
+            tile.appendChild(symbol);
+
+            if (Number(message.sender_id) === currentUserId) {
+                const label = document.createElement('span');
+                label.className = 'view-once-status';
+                label.dataset.messageId = message.id;
+                label.textContent = 'View once · Sent';
+                tile.appendChild(label);
+            } else {
+                const openButton = document.createElement('button');
+                openButton.type = 'button';
+                openButton.className = 'view-once-open';
+                openButton.textContent = 'Open photo · View once';
+                openButton.dataset.imageUrl = message.view_once_url;
+
+
+                tile.appendChild(openButton);
+            }
+
+            bubble.appendChild(tile);
+        } else if (message.image_url) {
+            const image = document.createElement('img');
+            image.src = message.image_url;
+            image.alt = 'Chat photo';
+            image.className = 'chat-message-image';
+            image.loading = 'lazy';
+            bubble.appendChild(image);
+        }
+
+        if (message.body) {
+            const body = document.createElement('p');
+            body.textContent = message.body;
+            bubble.appendChild(body);
+        }
 
         const time = document.createElement('span');
         time.textContent = new Date(message.created_at).toLocaleTimeString([], {
             hour: '2-digit', minute: '2-digit'
         });
+        bubble.appendChild(time);
 
-        bubble.append(body, time);
+        if (Number(message.sender_id) === currentUserId) {
+            const receipt = document.createElement('span');
+            receipt.className = 'message-receipt';
+            receipt.dataset.messageId = message.id;
+            receipt.textContent = 'Sent';
+            bubble.appendChild(receipt);
+        }
+
         row.appendChild(bubble);
         container.appendChild(row);
         scrollToBottom();
     }
+    // One handler supports both existing and newly received view-once photos.
+    container.addEventListener('click', async event => {
+        const openButton = event.target.closest('.view-once-open');
+        if (!openButton || openButton.disabled) return;
 
+        const imageUrl = openButton.dataset.imageUrl;
+        if (!imageUrl) return;
+
+        openButton.disabled = true;
+        openButton.textContent = 'Opening...';
+
+        try {
+            const response = await fetch(imageUrl, {
+                method: 'GET',
+                credentials: 'same-origin',
+                cache: 'no-store'
+            });
+
+            if (!response.ok) {
+                throw new Error(
+                    response.status === 410
+                        ? 'This photo has already been opened.'
+                        : 'Could not open this photo.'
+                );
+            }
+
+            const blob = await response.blob();
+            const image = document.createElement('img');
+            image.src = URL.createObjectURL(blob);
+            image.alt = 'View-once chat photo';
+            image.className = 'chat-message-image';
+
+            const tile = openButton.closest('.view-once-tile');
+            tile.replaceChildren(image);
+
+            const openedLabel = document.createElement('span');
+            openedLabel.className = 'view-once-status';
+            openedLabel.textContent = 'Opened';
+            tile.appendChild(openedLabel);
+        } catch (error) {
+            openButton.disabled = false;
+            openButton.textContent = error.message;
+        }
+    });
     function sendSignal(data) {
         if (socket.readyState !== WebSocket.OPEN) {
             callStatus.textContent = 'Chat connection unavailable.';
@@ -494,45 +662,272 @@ document.addEventListener('DOMContentLoaded', function () {
         cleanupCall();
     }
 
-    socket.addEventListener('open', () => {
-        status.textContent = "Live";
-        status.style.color = '#35d6a5';
-        sendButton.disabled = false;
+    function connectSocket() {
+        if (pageLeaving) return;
+
+        socket = new WebSocket(
+            `${protocol}//${location.host}/ws/messages/${conversationId}/`
+        );
+
+        socket.addEventListener('open', () => {
+            reconnectAttempts = 0;
+            status.textContent = 'Live';
+            status.style.color = '#35d6a5';
+            sendButton.disabled = false;
+            if (reconnectTimer) clearTimeout(reconnectTimer);
+            reconnectTimer = null;
+
+            if (document.visibilityState === 'visible') {
+                socket.send(JSON.stringify({
+                    type: 'mark_conversation_read'
+                }));
+            }
+        });
+
+        socket.addEventListener('message', async event => {
+            try {
+                const data = JSON.parse(event.data);
+
+                if (data.type === 'message') {
+                    renderMessage(data.message);
+
+                    if (Number(data.message.sender_id) !== currentUserId) {
+                        typingIndicator.hidden = true;
+
+                        if (socket.readyState === WebSocket.OPEN) {
+                            socket.send(JSON.stringify({
+                                type: 'message_delivered',
+                                message_id: Number(data.message.id)
+                            }));
+
+                            if (document.visibilityState === 'visible') {
+                                socket.send(JSON.stringify({
+                                    type: 'message_read',
+                                    message_id: Number(data.message.id)
+                                }));
+                            }
+                        }
+                    }
+                }
+
+                if (data.type === 'message_receipt') {
+                    const receipt = data.receipt;
+                    if (Number(receipt.sender_id) === currentUserId) {
+                        updateMessageReceipt(receipt);
+                    }
+                }
+
+                if (data.type === 'view_once_opened' &&
+                    Number(data.sender_id) === currentUserId) {
+                    const openedStatus = document.querySelector(
+                        `.view-once-status[data-message-id="${data.message_id}"]`
+                    );
+                    if (openedStatus) {
+                        openedStatus.textContent = 'Opened';
+                    }
+                }
+
+                if (data.type === 'call_signal') {
+                    await handleSignal(data.signal);
+                }
+
+                if (data.type === 'typing') {
+                    if (Number(data.user_id) !== currentUserId) {
+                        typingIndicator.textContent = data.is_typing
+                            ? `${otherUsername} is typing...` : '';
+                        typingIndicator.hidden = !data.is_typing;
+                    }
+                }
+
+                if (data.type === 'presence') {
+                    if (Number(data.user_id) !== currentUserId) {
+                        peerPresence.textContent = data.online ? '● Online' : '○ Offline';
+                        peerPresence.classList.toggle('is-online', !!data.online);
+                    }
+                }
+
+                if (data.type === 'error') {
+                    status.textContent = data.message;
+                }
+            } catch (error) {
+                console.error('FRENDER socket message error:', error);
+            }
+        });
+
+        socket.addEventListener('close', () => {
+            status.textContent = 'Connection lost';
+            status.style.color = '#ff8585';
+            sendButton.disabled = true;
+            typingIndicator.hidden = true;
+            if (activeCall) cleanupCall();
+
+            if (!pageLeaving) {
+                reconnectAttempts += 1;
+                const delay = Math.min(1000 * (2 ** (reconnectAttempts - 1)), 15000);
+                status.textContent = `Reconnecting in ${Math.ceil(delay / 1000)}s...`;
+                reconnectTimer = setTimeout(connectSocket, delay);
+            }
+        });
+
+        socket.addEventListener('error', () => {
+            status.textContent = 'Connection issue...';
+            status.style.color = '#ff8585';
+        });
+    }
+
+    document.addEventListener('visibilitychange', () => {
+        if (
+            document.visibilityState === 'visible' &&
+            socket &&
+            socket.readyState === WebSocket.OPEN
+        ) {
+            socket.send(JSON.stringify({
+                type: 'mark_conversation_read'
+            }));
+        }
+    });
+    connectSocket();
+    input.addEventListener('input', () => {
+        if (socket && socket.readyState === WebSocket.OPEN) {
+            socket.send(JSON.stringify({ type: 'typing', is_typing: true }));
+        }
+        clearTimeout(typingTimer);
+        typingTimer = setTimeout(() => {
+            if (socket && socket.readyState === WebSocket.OPEN) {
+                socket.send(JSON.stringify({ type: 'typing', is_typing: false }));
+            }
+        }, 1300);
     });
 
-    socket.addEventListener('message', async event => {
-        try {
-            const data = JSON.parse(event.data);
+    const imageInput = document.getElementById('chat-image-input');
+    const attachButton = document.getElementById('chat-attach-button');
+    const imagePreview = document.getElementById('chat-image-preview');
+    const previewImage = document.getElementById('chat-image-preview-img');
+    const removeImageButton = document.getElementById('chat-image-remove');
+    const viewOnceToggle = document.getElementById('view-once-input');
+    const viewOnceLabel = viewOnceToggle.closest('.view-once-toggle');
+    let previewObjectUrl = null;
 
-            if (data.type === 'message') {
-                renderMessage(data.message);
-            }
+    attachButton.addEventListener('click', () => imageInput.click());
 
-            if (data.type === 'call_signal') {
-                await handleSignal(data.signal);
-            }
+    imageInput.addEventListener('change', () => {
+        const file = imageInput.files[0];
 
-            if (data.type === 'error') {
-                status.textContent = data.message;
-            }
-        } catch (error) {
-            console.error('FRENDER socket message error:', error);
+        if (previewObjectUrl) {
+            URL.revokeObjectURL(previewObjectUrl);
+            previewObjectUrl = null;
+        }
+
+        if (!file) {
+            imagePreview.hidden = true;
+            viewOnceLabel.hidden = true;
+            viewOnceToggle.checked = false;
+            return;
+        }
+
+        if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+            alert('Choose a JPG, PNG, or WEBP image.');
+            imageInput.value = '';
+            imagePreview.hidden = true;
+            viewOnceLabel.hidden = true;
+            viewOnceToggle.checked = false;
+            return;
+        }
+
+        if (file.size > 10 * 1024 * 1024) {
+            alert('Images must be 10 MB or smaller.');
+            imageInput.value = '';
+            imagePreview.hidden = true;
+            viewOnceLabel.hidden = true;
+            viewOnceToggle.checked = false;
+            return;
+        }
+
+        previewObjectUrl = URL.createObjectURL(file);
+        previewImage.src = previewObjectUrl;
+        imagePreview.hidden = false;
+        viewOnceLabel.hidden = false;
+    });
+
+    removeImageButton.addEventListener('click', () => {
+        imageInput.value = '';
+        imagePreview.hidden = true;
+        viewOnceLabel.hidden = true;
+        viewOnceToggle.checked = false;
+
+        if (previewObjectUrl) {
+            URL.revokeObjectURL(previewObjectUrl);
+            previewObjectUrl = null;
         }
     });
 
-    socket.addEventListener('close', () => {
-        status.textContent = 'Disconnected';
-        status.style.color = '#ff8585';
-        sendButton.disabled = true;
-        if (activeCall) cleanupCall();
-    });
-
-    composer.addEventListener('submit', event => {
+    composer.addEventListener('submit', async event => {
         event.preventDefault();
 
         const body = input.value.trim();
+        const imageFile = imageInput.files[0];
 
-        if (!body || socket.readyState !== WebSocket.OPEN) return;
+        if (imageFile) {
+            if (!socket || socket.readyState !== WebSocket.OPEN) {
+                status.textContent = 'Reconnect to chat before sending a photo.';
+                return;
+            }
+
+            const formData = new FormData();
+            formData.append('image', imageFile);
+            formData.append('body', body);
+            formData.append(
+                'is_view_once',
+                document.getElementById('view-once-input').checked ? 'true' : 'false'
+            );
+
+            const csrfToken = composer.querySelector(
+                '[name=csrfmiddlewaretoken]'
+            ).value;
+
+            sendButton.disabled = true;
+            status.textContent = 'Uploading photo...';
+
+            try {
+                const response = await fetch(
+                    `/messages/${conversationId}/upload-image/`,
+                    {
+                        method: 'POST',
+                        body: formData,
+                        credentials: 'same-origin',
+                        headers: { 'X-CSRFToken': csrfToken }
+                    }
+                );
+
+                const result = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(result.error || 'Photo upload failed.');
+                }
+
+                input.value = '';
+                imageInput.value = '';
+                viewOnceToggle.checked = false;
+                viewOnceLabel.hidden = true;
+                imagePreview.hidden = true;
+
+                if (previewObjectUrl) {
+                    URL.revokeObjectURL(previewObjectUrl);
+                    previewObjectUrl = null;
+                }
+
+                input.focus();
+                status.textContent = 'Live';
+            } catch (error) {
+                status.textContent = error.message;
+            } finally {
+                sendButton.disabled = false;
+            }
+
+            return;
+        }
+
+        if (!body || !socket || socket.readyState !== WebSocket.OPEN) return;
 
         socket.send(JSON.stringify({
             type: 'chat_message',
@@ -592,7 +987,7 @@ document.addEventListener('DOMContentLoaded', function () {
         if (socket.readyState === WebSocket.OPEN && activeCall) {
             sendSignal({ action: 'end', call_type: callType });
         }
-        socket.close();
+        if (socket) socket.close();
     });
 
     scrollToBottom();

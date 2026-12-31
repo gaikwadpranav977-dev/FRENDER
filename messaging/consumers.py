@@ -1,8 +1,7 @@
-﻿import uuid
+import uuid
 
 from channels.db import database_sync_to_async
 from channels.generic.websocket import AsyncJsonWebsocketConsumer
-from django.db.models import Q
 from django.utils import timezone
 
 from .models import Call, Conversation, Message
@@ -11,25 +10,32 @@ from .models import Call, Conversation, Message
 @database_sync_to_async
 def user_can_access_conversation(conversation_id, user):
     return Conversation.objects.filter(
-        pk=conversation_id,
-        participants=user
+        pk=conversation_id, participants=user
     ).exists()
+
+
+@database_sync_to_async
+def get_other_participant_id(conversation_id, user):
+    conversation = Conversation.objects.filter(
+        pk=conversation_id, participants=user
+    ).first()
+    if not conversation:
+        return None
+    return conversation.participants.exclude(pk=user.pk).values_list(
+        'pk', flat=True
+    ).first()
 
 
 @database_sync_to_async
 def save_chat_message(conversation_id, user, body):
     conversation = Conversation.objects.get(
-        pk=conversation_id,
-        participants=user
+        pk=conversation_id, participants=user
     )
     message = Message.objects.create(
-        conversation=conversation,
-        sender=user,
-        body=body
+        conversation=conversation, sender=user, body=body
     )
     conversation.updated_at = timezone.now()
     conversation.save(update_fields=['updated_at'])
-
     return {
         'id': message.pk,
         'sender_id': user.pk,
@@ -42,20 +48,13 @@ def save_chat_message(conversation_id, user, body):
 @database_sync_to_async
 def create_call_record(conversation_id, caller, call_type):
     conversation = Conversation.objects.filter(
-        pk=conversation_id,
-        participants=caller
+        pk=conversation_id, participants=caller
     ).first()
-
     if not conversation:
         return None
-
-    recipient = conversation.participants.exclude(
-        pk=caller.pk
-    ).first()
-
+    recipient = conversation.participants.exclude(pk=caller.pk).first()
     if not recipient or call_type not in ('audio', 'video'):
         return None
-
     call = Call.objects.create(
         id=uuid.uuid4(),
         conversation=conversation,
@@ -64,7 +63,6 @@ def create_call_record(conversation_id, caller, call_type):
         call_type=call_type,
         status=Call.Status.RINGING,
     )
-
     return {
         'call_id': str(call.pk),
         'caller_id': caller.pk,
@@ -75,10 +73,7 @@ def create_call_record(conversation_id, caller, call_type):
 @database_sync_to_async
 def update_call_record(call_id, conversation_id, user, action):
     try:
-        call = Call.objects.get(
-            pk=call_id,
-            conversation_id=conversation_id
-        )
+        call = Call.objects.get(pk=call_id, conversation_id=conversation_id)
     except (Call.DoesNotExist, ValueError, TypeError):
         return False
 
@@ -99,12 +94,10 @@ def update_call_record(call_id, conversation_id, user, action):
         if user.pk != call.recipient_id or call.status != Call.Status.RINGING:
             return False
         call.status = Call.Status.REJECTED
-
     elif action == 'missed':
         if user.pk != call.caller_id or call.status != Call.Status.RINGING:
             return False
         call.status = Call.Status.MISSED
-
     elif action == 'end':
         if call.status == Call.Status.ANSWERED:
             call.status = Call.Status.COMPLETED
@@ -115,8 +108,7 @@ def update_call_record(call_id, conversation_id, user, action):
         elif call.status == Call.Status.RINGING:
             call.status = (
                 Call.Status.CANCELLED
-                if user.pk == call.caller_id
-                else Call.Status.MISSED
+                if user.pk == call.caller_id else Call.Status.MISSED
             )
         else:
             return False
@@ -128,48 +120,209 @@ def update_call_record(call_id, conversation_id, user, action):
     return True
 
 
+@database_sync_to_async
+def mark_message_delivered(message_id, conversation_id, recipient_id):
+    message = Message.objects.filter(
+        pk=message_id,
+        conversation_id=conversation_id
+    ).exclude(sender_id=recipient_id).first()
+
+    if not message:
+        return None
+
+    now = timezone.now()
+    if not message.delivered_at:
+        message.delivered_at = now
+        message.save(update_fields=['delivered_at'])
+
+    return {
+        'message_id': message.pk,
+        'sender_id': message.sender_id,
+        'status': 'seen' if message.is_read else 'delivered',
+    }
+
+
+@database_sync_to_async
+def mark_message_read(message_id, conversation_id, reader_id):
+    message = Message.objects.filter(
+        pk=message_id,
+        conversation_id=conversation_id
+    ).exclude(sender_id=reader_id).first()
+
+    if not message:
+        return None
+
+    now = timezone.now()
+    fields = []
+
+    if not message.delivered_at:
+        message.delivered_at = now
+        fields.append('delivered_at')
+
+    if not message.is_read:
+        message.is_read = True
+        message.read_at = now
+        fields.extend(['is_read', 'read_at'])
+
+    if fields:
+        message.save(update_fields=fields)
+
+    return {
+        'message_id': message.pk,
+        'sender_id': message.sender_id,
+        'status': 'seen',
+    }
+
+
+@database_sync_to_async
+def mark_conversation_read(conversation_id, reader_id):
+    messages = list(
+        Message.objects.filter(
+            conversation_id=conversation_id,
+            is_read=False
+        ).exclude(sender_id=reader_id)
+    )
+
+    now = timezone.now()
+    receipts = []
+
+    for message in messages:
+        message.is_read = True
+        message.read_at = now
+        if not message.delivered_at:
+            message.delivered_at = now
+
+        receipts.append({
+            'message_id': message.pk,
+            'sender_id': message.sender_id,
+            'status': 'seen',
+        })
+
+    if messages:
+        Message.objects.bulk_update(
+            messages, ['is_read', 'read_at', 'delivered_at']
+        )
+
+    return receipts
+
 class ChatConsumer(AsyncJsonWebsocketConsumer):
+    # Local-development presence tracker; one set per connected user.
+    active_connections = {}
 
     async def connect(self):
         user = self.scope['user']
-
         if not user.is_authenticated:
             await self.close(code=4401)
             return
 
         self.conversation_id = self.scope['url_route']['kwargs']['conversation_id']
-
         if not await user_can_access_conversation(self.conversation_id, user):
             await self.close(code=4403)
             return
 
+        self.user_id = user.pk
+        self.other_user_id = await get_other_participant_id(
+            self.conversation_id, user
+        )
         self.group_name = f'conversation_{self.conversation_id}'
 
-        await self.channel_layer.group_add(
-            self.group_name,
-            self.channel_name
-        )
+        await self.channel_layer.group_add(self.group_name, self.channel_name)
         await self.accept()
+
+        connections = self.active_connections.setdefault(self.user_id, set())
+        was_online = bool(connections)
+        connections.add(self.channel_name)
+
+        peer_online = bool(
+            self.other_user_id in self.active_connections
+            and self.active_connections[self.other_user_id]
+        )
+        await self.send_json({
+            'type': 'presence',
+            'user_id': self.other_user_id,
+            'online': peer_online,
+        })
+
+        if not was_online:
+            await self.channel_layer.group_send(
+                self.group_name,
+                {
+                    'type': 'presence_update',
+                    'user_id': self.user_id,
+                    'online': True,
+                }
+            )
 
     async def disconnect(self, close_code):
         if hasattr(self, 'group_name'):
             await self.channel_layer.group_discard(
-                self.group_name,
-                self.channel_name
+                self.group_name, self.channel_name
             )
+
+        if hasattr(self, 'user_id'):
+            connections = self.active_connections.get(self.user_id, set())
+            connections.discard(self.channel_name)
+            if not connections:
+                self.active_connections.pop(self.user_id, None)
+                if hasattr(self, 'group_name'):
+                    await self.channel_layer.group_send(
+                        self.group_name,
+                        {
+                            'type': 'presence_update',
+                            'user_id': self.user_id,
+                            'online': False,
+                        }
+                    )
 
     async def receive_json(self, content, **kwargs):
         action_type = content.get('type')
         user = self.scope['user']
 
-        if action_type == 'chat_message':
-            body = content.get('body', '')
-
-            if not isinstance(body, str):
+        if action_type == 'message_delivered':
+            message_id = content.get('message_id')
+            if not isinstance(message_id, int):
                 return
 
-            body = body.strip()
+            receipt = await mark_message_delivered(
+                message_id, self.conversation_id, user.pk
+            )
+            if receipt:
+                await self.channel_layer.group_send(
+                    self.group_name,
+                    {'type': 'message_receipt', 'receipt': receipt}
+                )
+            return
 
+        if action_type == 'message_read':
+            message_id = content.get('message_id')
+            if not isinstance(message_id, int):
+                return
+
+            receipt = await mark_message_read(
+                message_id, self.conversation_id, user.pk
+            )
+            if receipt:
+                await self.channel_layer.group_send(
+                    self.group_name,
+                    {'type': 'message_receipt', 'receipt': receipt}
+                )
+            return
+
+        if action_type == 'mark_conversation_read':
+            receipts = await mark_conversation_read(
+                self.conversation_id, user.pk
+            )
+            for receipt in receipts:
+                await self.channel_layer.group_send(
+                    self.group_name,
+                    {'type': 'message_receipt', 'receipt': receipt}
+                )
+            return
+        if action_type == 'chat_message':
+            body = content.get('body', '')
+            if not isinstance(body, str):
+                return
+            body = body.strip()
             if not body or len(body) > 5000:
                 await self.send_json({
                     'type': 'error',
@@ -178,23 +331,27 @@ class ChatConsumer(AsyncJsonWebsocketConsumer):
                 return
 
             message_data = await save_chat_message(
-                self.conversation_id,
-                user,
-                body
+                self.conversation_id, user, body
             )
+            await self.channel_layer.group_send(
+                self.group_name,
+                {'type': 'chat_message', 'message': message_data}
+            )
+            return
 
+        if action_type == 'typing':
             await self.channel_layer.group_send(
                 self.group_name,
                 {
-                    'type': 'chat_message',
-                    'message': message_data,
+                    'type': 'typing_update',
+                    'user_id': self.user_id,
+                    'is_typing': bool(content.get('is_typing')),
                 }
             )
             return
 
         if action_type == 'call_signal':
             signal = content.get('signal')
-
             if not isinstance(signal, dict):
                 return
 
@@ -203,35 +360,24 @@ class ChatConsumer(AsyncJsonWebsocketConsumer):
                 'invite', 'accept', 'reject', 'offer',
                 'answer', 'ice_candidate', 'end', 'missed'
             }
-
             if action not in allowed_actions:
                 return
 
             if action == 'invite':
-                call_type = signal.get('call_type')
                 call_data = await create_call_record(
-                    self.conversation_id,
-                    user,
-                    call_type
+                    self.conversation_id, user, signal.get('call_type')
                 )
                 if not call_data:
                     return
                 signal = {**signal, **call_data}
-
             elif action in ('accept', 'reject', 'end', 'missed'):
                 call_id = signal.get('call_id')
                 if not call_id or not await update_call_record(
-                    call_id,
-                    self.conversation_id,
-                    user,
-                    action
+                    call_id, self.conversation_id, user, action
                 ):
                     return
-
-            else:
-                call_id = signal.get('call_id')
-                if not call_id:
-                    return
+            elif not signal.get('call_id'):
+                return
 
             await self.channel_layer.group_send(
                 self.group_name,
@@ -247,12 +393,36 @@ class ChatConsumer(AsyncJsonWebsocketConsumer):
 
     async def chat_message(self, event):
         await self.send_json({
-            'type': 'message',
-            'message': event['message'],
+            'type': 'message', 'message': event['message']
         })
 
+    async def message_receipt(self, event):
+        await self.send_json({
+            'type': 'message_receipt',
+            'receipt': event['receipt'],
+        })
+
+    async def view_once_opened(self, event):
+        await self.send_json({
+            'type': 'view_once_opened',
+            'message_id': event['message_id'],
+            'sender_id': event['sender_id'],
+        })
     async def call_signal(self, event):
         await self.send_json({
-            'type': 'call_signal',
-            'signal': event['signal'],
+            'type': 'call_signal', 'signal': event['signal']
+        })
+
+    async def typing_update(self, event):
+        await self.send_json({
+            'type': 'typing',
+            'user_id': event['user_id'],
+            'is_typing': event['is_typing'],
+        })
+
+    async def presence_update(self, event):
+        await self.send_json({
+            'type': 'presence',
+            'user_id': event['user_id'],
+            'online': event['online'],
         })

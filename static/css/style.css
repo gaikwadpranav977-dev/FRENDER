@@ -1,4 +1,4 @@
-﻿@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap');
 
 :root {
     --bg: #100d20;
@@ -2003,4 +2003,213 @@ a {
     .call-history-status {
         font-size: 11px;
     }
+}
+
+/* FRENDER live chat indicators */
+.chat-peer-presence {
+    margin-top: 3px !important;
+    color: var(--muted);
+    font-size: 11px !important;
+}
+
+.chat-peer-presence.is-online {
+    color: #35d6a5;
+}
+
+.chat-typing-indicator {
+    margin: 0;
+    padding: 0 25px 10px;
+    color: var(--muted);
+    font-size: 12px;
+    font-style: italic;
+}
+
+.chat-typing-indicator[hidden] {
+    display: none;
+}
+
+/* FRENDER CHAT PHOTO MESSAGES */
+.chat-message-image {
+    display: block;
+    width: 300px;
+    height: 375px;
+    max-width: 100%;
+    object-fit: contain;
+    object-position: center;
+    background: rgba(20, 20, 30, 0.55);
+    border-radius: 12px;
+    margin-bottom: 8px;
+}
+
+@media (max-width: 480px) {
+    .chat-message-image {
+        width: 280px;
+        height: 350px;
+    }
+}
+
+.chat-image-preview {
+    position: relative;
+    padding: 12px 18px;
+    border-top: 1px solid var(--border);
+}
+
+.chat-image-preview img {
+    width: 100px;
+    height: 100px;
+    object-fit: cover;
+    border-radius: 10px;
+}
+
+.chat-image-preview button {
+    margin-left: 10px;
+    border: 0;
+    border-radius: 50%;
+    width: 28px;
+    height: 28px;
+    cursor: pointer;
+    background: var(--surface-light);
+    color: var(--text);
+}
+
+#chat-attach-button {
+    min-width: 44px;
+    font-size: 24px;
+    cursor: pointer;
+}
+
+/* FRENDER MESSAGE RECEIPTS */
+.message-receipt {
+    display: block;
+    margin-top: 4px;
+    font-size: 11px;
+    line-height: 1.3;
+    text-align: right;
+    opacity: 0.78;
+    letter-spacing: 0.2px;
+}
+
+
+
+/* FRENDER CHAT PHOTO LAYOUT - FINAL */
+.chat-page {
+    width: min(1000px, 92vw);
+    max-width: 100%;
+    min-width: 0;
+    overflow: hidden;
+}
+
+.chat-panel {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    overflow: hidden;
+}
+
+.chat-messages {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    overflow-y: auto;
+    overflow-x: hidden;
+}
+
+.message-row {
+    display: flex;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+}
+
+.message-image-bubble {
+    flex: 0 1 330px;
+    width: 330px !important;
+    min-width: 0;
+    max-width: 100% !important;
+    box-sizing: border-box;
+    overflow: hidden;
+}
+
+.message-image-bubble .chat-message-image {
+    display: block;
+    width: 100% !important;
+    height: 375px !important;
+    max-width: 100% !important;
+    object-fit: contain !important;
+    object-position: center;
+    box-sizing: border-box;
+    border-radius: 10px;
+}
+
+@media (max-width: 480px) {
+    .message-image-bubble {
+        flex-basis: 310px;
+        width: 310px !important;
+    }
+
+    .message-image-bubble .chat-message-image {
+        height: 350px !important;
+    }
+}
+/* FRENDER VIEW-ONCE PHOTOS */
+.view-once-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--muted);
+    font-size: 12px;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.view-once-toggle input {
+    accent-color: #9272ff;
+    width: 15px;
+    height: 15px;
+}
+
+.view-once-tile {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    gap: 12px;
+    width: 100%;
+    min-height: 145px;
+    padding: 22px;
+    box-sizing: border-box;
+    border: 1px solid rgba(146, 114, 255, .35);
+    border-radius: 12px;
+    background: linear-gradient(145deg, rgba(146,114,255,.17), rgba(40,210,225,.08));
+    text-align: center;
+}
+
+.view-once-symbol {
+    font-size: 32px;
+    color: #a995ff;
+}
+
+.view-once-open {
+    border: 1px solid rgba(146,114,255,.55);
+    border-radius: 22px;
+    padding: 10px 18px;
+    color: var(--text);
+    background: rgba(146,114,255,.2);
+    cursor: pointer;
+    font: inherit;
+    font-size: 13px;
+}
+
+.view-once-open:hover {
+    background: rgba(146,114,255,.34);
+}
+
+.view-once-open:disabled {
+    opacity: .65;
+    cursor: wait;
+}
+
+.view-once-status {
+    color: var(--muted);
+    font-size: 12px;
 }
