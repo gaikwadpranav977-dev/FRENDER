@@ -12,6 +12,7 @@ urlpatterns = [
     path('profile/', include('profiles.urls')),
     path('explore/', include('explore.urls')),
     path('messages/', include('messaging.urls')),
+    path('notifications/', include('notifications.urls')),
     path('admin/', admin.site.urls),
 ]
 

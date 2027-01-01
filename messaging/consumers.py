@@ -5,6 +5,7 @@ from channels.generic.websocket import AsyncJsonWebsocketConsumer
 from django.utils import timezone
 from django.db import transaction
 from .models import Call, Conversation, Message, MessageDeletion, MessageReaction
+from notifications.services import create_chat_notification
 @database_sync_to_async
 def user_can_access_conversation(conversation_id, user):
     return Conversation.objects.filter(
@@ -617,6 +618,25 @@ class ChatConsumer(AsyncJsonWebsocketConsumer):
                 self.group_name,
                 {'type': 'chat_message', 'message': message_data}
             )
+
+            notification = await database_sync_to_async(
+                create_chat_notification
+            )(
+                recipient_id=self.other_user_id,
+                actor_id=user.pk,
+                actor_username=user.username,
+                conversation_id=self.conversation_id,
+            )
+
+            if notification:
+                await self.channel_layer.group_send(
+                    f"notifications_{self.other_user_id}",
+                    {
+                        "type": "notification_created",
+                        "notification": notification,
+                        "unread_count": notification["unread_count"],
+                    },
+                )
             return
 
         if action_type == 'typing':

@@ -1,0 +1,125 @@
+{% extends "base.html" %}
+
+{% block title %}Notifications | FRENDER{% endblock %}
+
+{% block content %}
+<section class="notifications-page">
+    <header class="notifications-heading">
+        <div>
+            <p class="feed-eyebrow">YOUR UNIVERSE</p>
+            <h1>Notifications</h1>
+            <p class="feed-subtitle">The latest moments happening around you.</p>
+        </div>
+        {% if unread_count %}
+        <form method="post" action="{% url 'notifications_read_all' %}"
+              class="notification-read-all-form" id="notification-read-all-form">
+            {% csrf_token %}
+            <button type="submit" class="notification-read-all">
+                Mark all as read
+            </button>
+        </form>
+        {% endif %}
+    </header>
+
+    <div class="notification-list" id="notification-list">
+        {% for notification in notifications %}
+        <article class="notification-item{% if not notification.is_read %} is-unread{% endif %}"
+                 data-notification-id="{{ notification.id }}">
+            <div class="notification-avatar">
+                {{ notification.actor.username|first|upper }}
+            </div>
+            <div class="notification-content">
+                <p>
+                    <strong>{{ notification.actor.username }}</strong>
+                    {{ notification.message }}
+                </p>
+                <time datetime="{{ notification.created_at|date:'c' }}">
+                    {{ notification.created_at|timesince }} ago
+                </time>
+            </div>
+            <div class="notification-actions">
+                {% if not notification.is_read %}
+                <form method="post"
+                      action="{% url 'notification_read' notification.id %}"
+                      class="notification-read-form">
+                    {% csrf_token %}
+                    <button type="submit" aria-label="Mark as read"
+                            title="Mark as read">✓</button>
+                </form>
+                {% endif %}
+                {% if notification.target_url %}
+                <a href="{{ notification.target_url }}"
+                   class="notification-open-link">Open</a>
+                {% endif %}
+            </div>
+        </article>
+        {% empty %}
+        <div class="notifications-empty">
+            <span>✦</span>
+            <h2>You're all caught up.</h2>
+            <p>When something happens in your universe, you'll see it here.</p>
+        </div>
+        {% endfor %}
+    </div>
+</section>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+    const csrfInput = document.querySelector(
+        "#notification-read-all-form input[name=csrfmiddlewaretoken], " +
+        ".notification-read-form input[name=csrfmiddlewaretoken]"
+    );
+    const csrfToken = csrfInput ? csrfInput.value : "";
+
+    document.querySelectorAll(
+        ".notification-read-form, #notification-read-all-form"
+    ).forEach(form => {
+        form.addEventListener("submit", async event => {
+            event.preventDefault();
+            const button = form.querySelector("button");
+            if (button) button.disabled = true;
+
+            try {
+                const response = await fetch(form.action, {
+                    method: "POST",
+                    headers: {
+                        "X-CSRFToken": csrfToken,
+                        "X-Requested-With": "XMLHttpRequest"
+                    },
+                    credentials: "same-origin"
+                });
+
+                if (!response.ok) throw new Error("Request failed.");
+                const data = await response.json();
+
+                if (form.id === "notification-read-all-form") {
+                    document.querySelectorAll(
+                        ".notification-item.is-unread"
+                    ).forEach(item => {
+                        item.classList.remove("is-unread");
+                        item.querySelector(".notification-read-form")?.remove();
+                    });
+                    form.remove();
+                } else {
+                    const item = form.closest(".notification-item");
+                    item?.classList.remove("is-unread");
+                    form.remove();
+                }
+
+                document.querySelectorAll("#notification-badge").forEach(
+                    badge => {
+                        badge.textContent = data.unread_count || "";
+                        badge.hidden = !data.unread_count;
+                    }
+                );
+            } catch (error) {
+                if (button) button.disabled = false;
+                alert("Couldn't update notifications. Please try again.");
+            }
+        });
+    });
+});
+</script>
+{% endblock %}
