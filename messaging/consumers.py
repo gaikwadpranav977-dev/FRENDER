@@ -4,7 +4,7 @@ from channels.db import database_sync_to_async
 from channels.generic.websocket import AsyncJsonWebsocketConsumer
 from django.utils import timezone
 from django.db import transaction
-from .models import Call, Conversation, Message, MessageReaction
+from .models import Call, Conversation, Message, MessageDeletion, MessageReaction
 @database_sync_to_async
 def user_can_access_conversation(conversation_id, user):
     return Conversation.objects.filter(
@@ -38,7 +38,8 @@ def save_chat_message(conversation_id, user, body, reply_to_id=None):
         reply_to = Message.objects.filter(
             pk=reply_to_id,
             conversation=conversation,
-            is_view_once=False
+            is_view_once=False,
+            is_unsent=False
         ).select_related('sender').first()
 
         if not reply_to:
@@ -248,7 +249,8 @@ def toggle_message_reaction(message_id, conversation_id, user, emoji):
         message = Message.objects.filter(
             pk=message_id,
             conversation_id=conversation_id,
-            is_view_once=False
+            is_view_once=False,
+            is_unsent=False
         ).first()
 
         if not message:
@@ -288,6 +290,96 @@ def toggle_message_reaction(message_id, conversation_id, user, emoji):
                 for item in reactions
             ]
         }
+@database_sync_to_async
+def edit_chat_message(message_id, conversation_id, user, body):
+    if not isinstance(body, str):
+        return {'error': 'Invalid message text.'}
+
+    body = body.strip()
+    if not body or len(body) > 5000:
+        return {'error': 'Edited message must contain 1–5000 characters.'}
+
+    message = Message.objects.filter(
+        pk=message_id,
+        conversation_id=conversation_id,
+        sender=user,
+        is_unsent=False,
+        is_view_once=False,
+    ).first()
+
+    if not message or message.image:
+        return {'error': 'This message cannot be edited.'}
+
+    message.body = body
+    message.is_edited = True
+    message.edited_at = timezone.now()
+    message.save(update_fields=['body', 'is_edited', 'edited_at'])
+
+    return {
+        'message_id': message.pk,
+        'body': message.body,
+        'edited_at': message.edited_at.isoformat(),
+        'sender_id': message.sender_id,
+    }
+
+
+@database_sync_to_async
+def unsend_chat_message(message_id, conversation_id, user):
+    message = Message.objects.filter(
+        pk=message_id,
+        conversation_id=conversation_id,
+        sender=user,
+        is_unsent=False,
+    ).first()
+
+    if not message:
+        return {'error': 'This message cannot be unsent.'}
+
+    image_name = message.image.name if message.image else None
+    image_storage = message.image.storage if message.image else None
+
+    message.is_unsent = True
+    message.unsent_at = timezone.now()
+    message.body = ''
+    message.image = None
+    message.save(
+        update_fields=['is_unsent', 'unsent_at', 'body', 'image']
+    )
+
+    if image_name and image_storage:
+        try:
+            image_storage.delete(image_name)
+        except Exception:
+            import logging
+            logging.getLogger(__name__).exception(
+                'Could not remove image file for unsent message %s',
+                message.pk,
+            )
+
+    return {
+        'message_id': message.pk,
+        'sender_id': message.sender_id,
+    }
+
+
+@database_sync_to_async
+def delete_chat_message_for_user(message_id, conversation_id, user):
+    message = Message.objects.filter(
+        pk=message_id,
+        conversation_id=conversation_id,
+    ).first()
+
+    if not message:
+        return {'error': 'Message not found.'}
+
+    MessageDeletion.objects.get_or_create(
+        message=message,
+        user=user,
+    )
+
+    return {'message_id': message.pk, 'user_id': user.pk}
+
+
 class ChatConsumer(AsyncJsonWebsocketConsumer):
     # Local-development presence tracker; one set per connected user.
     active_connections = {}
@@ -308,8 +400,10 @@ class ChatConsumer(AsyncJsonWebsocketConsumer):
             self.conversation_id, user
         )
         self.group_name = f'conversation_{self.conversation_id}'
+        self.user_group_name = f'user_{self.user_id}'
 
         await self.channel_layer.group_add(self.group_name, self.channel_name)
+        await self.channel_layer.group_add(self.user_group_name, self.channel_name)
         await self.accept()
 
         connections = self.active_connections.setdefault(self.user_id, set())
@@ -340,6 +434,10 @@ class ChatConsumer(AsyncJsonWebsocketConsumer):
         if hasattr(self, 'group_name'):
             await self.channel_layer.group_discard(
                 self.group_name, self.channel_name
+            )
+        if hasattr(self, 'user_group_name'):
+            await self.channel_layer.group_discard(
+                self.user_group_name, self.channel_name
             )
 
         if hasattr(self, 'user_id'):
@@ -401,6 +499,73 @@ class ChatConsumer(AsyncJsonWebsocketConsumer):
                     {'type': 'message_receipt', 'receipt': receipt}
                 )
             return
+        if action_type == 'message_edit':
+            message_id = content.get('message_id')
+            body = content.get('body')
+            if type(message_id) is not int or not isinstance(body, str):
+                return
+
+            result = await edit_chat_message(
+                message_id, self.conversation_id, user, body
+            )
+            if result.get('error'):
+                await self.send_json({
+                    'type': 'error',
+                    'message': result['error'],
+                })
+                return
+
+            await self.channel_layer.group_send(
+                self.group_name,
+                {'type': 'message_edited', 'message': result}
+            )
+            return
+
+        if action_type == 'message_unsend':
+            message_id = content.get('message_id')
+            if type(message_id) is not int:
+                return
+
+            result = await unsend_chat_message(
+                message_id, self.conversation_id, user
+            )
+            if result.get('error'):
+                await self.send_json({
+                    'type': 'error',
+                    'message': result['error'],
+                })
+                return
+
+            await self.channel_layer.group_send(
+                self.group_name,
+                {'type': 'message_unsent', 'message': result}
+            )
+            return
+
+        if action_type == 'message_delete_for_me':
+            message_id = content.get('message_id')
+            if type(message_id) is not int:
+                return
+
+            result = await delete_chat_message_for_user(
+                message_id, self.conversation_id, user
+            )
+            if result.get('error'):
+                await self.send_json({
+                    'type': 'error',
+                    'message': result['error'],
+                })
+                return
+
+            await self.channel_layer.group_send(
+                self.user_group_name,
+                {
+                    'type': 'message_deleted_for_me',
+                    'message_id': result['message_id'],
+                }
+            )
+            return
+
         if action_type == 'message_reaction':
             message_id = content.get('message_id')
             emoji = content.get('emoji')
@@ -505,6 +670,24 @@ class ChatConsumer(AsyncJsonWebsocketConsumer):
                     }
                 }
             )
+
+    async def message_edited(self, event):
+        await self.send_json({
+            'type': 'message_edited',
+            'message': event['message'],
+        })
+
+    async def message_unsent(self, event):
+        await self.send_json({
+            'type': 'message_unsent',
+            'message': event['message'],
+        })
+
+    async def message_deleted_for_me(self, event):
+        await self.send_json({
+            'type': 'message_deleted_for_me',
+            'message_id': event['message_id'],
+        })
 
     async def chat_message(self, event):
         await self.send_json({

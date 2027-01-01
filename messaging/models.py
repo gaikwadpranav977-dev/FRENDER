@@ -44,12 +44,42 @@ class Message(models.Model):
     read_at = models.DateTimeField(null=True, blank=True)
     is_view_once = models.BooleanField(default=False)
     viewed_at = models.DateTimeField(null=True, blank=True)
+    is_edited = models.BooleanField(default=False)
+    edited_at = models.DateTimeField(null=True, blank=True)
+    is_unsent = models.BooleanField(default=False)
+    unsent_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         ordering = ['created_at']
 
     def __str__(self):
         return f"Message from {self.sender.username}"
+
+
+class MessageDeletion(models.Model):
+    message = models.ForeignKey(
+        Message,
+        on_delete=models.CASCADE,
+        related_name='deletions'
+    )
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name='deleted_chat_messages'
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=['message', 'user'],
+                name='unique_message_deletion_per_user'
+            )
+        ]
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f"Message {self.message_id} deleted for {self.user_id}"
 
 class Call(models.Model):
     class CallType(models.TextChoices):
@@ -103,12 +133,12 @@ class Call(models.Model):
 
 class MessageReaction(models.Model):
     REACTION_CHOICES = [
-        ('â¤ï¸', 'Love'),
-        ('ðŸ˜‚', 'Laugh'),
-        ('ðŸ˜®', 'Wow'),
-        ('ðŸ˜¢', 'Sad'),
-        ('ðŸ‘', 'Like'),
-        ('ðŸ”¥', 'Fire'),
+        ('\u2764\ufe0f', 'Love'),
+        ('\U0001f602', 'Laugh'),
+        ('\U0001f62e', 'Wow'),
+        ('\U0001f622', 'Sad'),
+        ('\U0001f44d', 'Like'),
+        ('\U0001f525', 'Fire'),
     ]
 
     message = models.ForeignKey(

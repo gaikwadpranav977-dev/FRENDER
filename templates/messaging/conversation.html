@@ -45,10 +45,13 @@
             {% for message in messages %}
                 <div class="message-row {% if message.sender_id == request.user.id %}message-mine{% else %}message-theirs{% endif %}" data-message-id="{{ message.id }}" data-sender-username="{{ message.sender.username }}">
                     <div class="message-bubble{% if message.image %} message-image-bubble{% endif %}">
+                        {% if message.is_unsent %}
+                            <p class="message-unsent-label">This message was unsent</p>
+                        {% else %}
                         {% if message.reply_to %}
                             <button type="button" class="message-reply-preview" data-reply-target="{{ message.reply_to_id }}">
                                 <strong>{{ message.reply_to.sender.username }}</strong>
-                                <span>{% if message.reply_to.body %}{{ message.reply_to.body|truncatechars:100 }}{% elif message.reply_to.image %}Photo{% else %}Message{% endif %}</span>
+                                <span>{% if message.reply_to.is_unsent %}This message was unsent{% elif message.reply_to.body %}{{ message.reply_to.body|truncatechars:100 }}{% elif message.reply_to.image %}Photo{% else %}Message{% endif %}</span>
                             </button>
                         {% endif %}
                         {% if message.image %}
@@ -78,14 +81,17 @@
                             {% endif %}
                         {% endif %}
                         {% if message.body %}
-                            <p>{{ message.body }}</p>
+                            <p class="message-body">{{ message.body }}</p>
                         {% endif %}
                         <span>{{ message.created_at|date:"M d, H:i" }}</span>
+                        {% if message.is_edited %}
+                            <span class="message-edited-indicator">Edited</span>
+                        {% endif %}
                         {% if message.sender_id == request.user.id %}
                             <span class="message-receipt" data-message-id="{{ message.id }}">{% if message.read_at or message.is_read %}Seen{% elif message.delivered_at %}Delivered{% else %}Sent{% endif %}</span>
                         {% endif %}
                     </div>
-                    {% if not message.is_view_once %}
+                    {% if not message.is_view_once and not message.is_unsent %}
                         <button type="button" class="message-reply-action" data-message-id="{{ message.id }}">Reply</button>
                         <div class="message-reaction-area" data-message-id="{{ message.id }}">
                             <div class="message-reaction-picker">
@@ -103,6 +109,18 @@
                                           title="{{ reaction.user.username }}">{{ reaction.emoji }}</span>
                                 {% endfor %}
                             </div>
+                        </div>
+                    {% endif %}
+                        {% endif %}
+                    {% if not message.is_unsent %}
+                        <div class="message-actions">
+                            {% if message.sender_id == request.user.id %}
+                                {% if not message.image and not message.is_view_once %}
+                                    <button type="button" class="message-action-button message-action-edit" data-message-id="{{ message.id }}">Edit</button>
+                                {% endif %}
+                                <button type="button" class="message-action-button message-action-unsend" data-message-id="{{ message.id }}">Unsend</button>
+                            {% endif %}
+                            <button type="button" class="message-action-button message-action-delete" data-message-id="{{ message.id }}">Delete for me</button>
                         </div>
                     {% endif %}
                 </div>
@@ -257,12 +275,150 @@ document.addEventListener('DOMContentLoaded', function () {
             receiptElement.textContent = nextStatus;
         }
     }
-    const reactionEmojis = ['❤️', '😂', '😮', '😢', '👍', '🔥'];
+    const reactionEmojis = [
+        '\u2764\uFE0F',
+        '\u{1F602}',
+        '\u{1F62E}',
+        '\u{1F622}',
+        '\u{1F44D}',
+        '\u{1F525}'
+    ];
+
+
+    const emojiCatalog = [
+        {e:'\u{1F600}',n:'Grinning face',c:'Smileys'},
+        {e:'\u{1F603}',n:'Smiling face',c:'Smileys'},
+        {e:'\u{1F604}',n:'Big smile',c:'Smileys'},
+        {e:'\u{1F601}',n:'Grin',c:'Smileys'},
+        {e:'\u{1F60A}',n:'Blush',c:'Smileys'},
+        {e:'\u{1F60D}',n:'Heart eyes',c:'Smileys'},
+        {e:'\u{1F970}',n:'Smiling hearts',c:'Smileys'},
+        {e:'\u{1F618}',n:'Kiss',c:'Smileys'},
+        {e:'\u{1F60E}',n:'Cool',c:'Smileys'},
+        {e:'\u{1F914}',n:'Thinking',c:'Smileys'},
+        {e:'\u{1F928}',n:'Raised eyebrow',c:'Smileys'},
+        {e:'\u{1F92D}',n:'Hand over mouth',c:'Smileys'},
+        {e:'\u{1F923}',n:'Rolling laughing',c:'Smileys'},
+        {e:'\u{1F62D}',n:'Crying',c:'Smileys'},
+        {e:'\u{1F621}',n:'Angry',c:'Smileys'},
+        {e:'\u{1F634}',n:'Sleeping',c:'Smileys'},
+        {e:'\u{1F973}',n:'Party',c:'Smileys'},
+        {e:'\u{1F929}',n:'Star struck',c:'Smileys'},
+        {e:'\u{1F644}',n:'Rolling eyes',c:'Smileys'},
+        {e:'\u{1F92F}',n:'Mind blown',c:'Smileys'},
+        {e:'\u{1F44B}',n:'Wave',c:'People'},
+        {e:'\u{1F44C}',n:'OK hand',c:'People'},
+        {e:'\u{1F44F}',n:'Clapping',c:'People'},
+        {e:'\u{1F64C}',n:'Celebration hands',c:'People'},
+        {e:'\u{1F91D}',n:'Handshake',c:'People'},
+        {e:'\u{1F4AA}',n:'Strong',c:'People'},
+        {e:'\u{1F64F}',n:'Praying',c:'People'},
+        {e:'\u{1F90D}',n:'White heart',c:'People'},
+        {e:'\u{1F499}',n:'Blue heart',c:'People'},
+        {e:'\u{1F49C}',n:'Purple heart',c:'People'},
+        {e:'\u{1F49A}',n:'Green heart',c:'People'},
+        {e:'\u{1F436}',n:'Dog',c:'Animals'},
+        {e:'\u{1F431}',n:'Cat',c:'Animals'},
+        {e:'\u{1F43B}',n:'Bear',c:'Animals'},
+        {e:'\u{1F98A}',n:'Fox',c:'Animals'},
+        {e:'\u{1F984}',n:'Unicorn',c:'Animals'},
+        {e:'\u{1F438}',n:'Frog',c:'Animals'},
+        {e:'\u{1F427}',n:'Penguin',c:'Animals'},
+        {e:'\u{1F985}',n:'Eagle',c:'Animals'},
+        {e:'\u{1F41D}',n:'Bee',c:'Animals'},
+        {e:'\u{1F33B}',n:'Sunflower',c:'Animals'},
+        {e:'\u{1F34E}',n:'Apple',c:'Food'},
+        {e:'\u{1F34D}',n:'Pineapple',c:'Food'},
+        {e:'\u{1F353}',n:'Strawberry',c:'Food'},
+        {e:'\u{1F355}',n:'Pizza',c:'Food'},
+        {e:'\u{1F354}',n:'Burger',c:'Food'},
+        {e:'\u{1F363}',n:'Sushi',c:'Food'},
+        {e:'\u{1F36B}',n:'Chocolate',c:'Food'},
+        {e:'\u{1F370}',n:'Cake',c:'Food'},
+        {e:'\u{2615}',n:'Coffee',c:'Food'},
+        {e:'\u{1F9CB}',n:'Bubble tea',c:'Food'},
+        {e:'\u{1F3B5}',n:'Music',c:'Activities'},
+        {e:'\u{1F3B6}',n:'Musical notes',c:'Activities'},
+        {e:'\u{1F3A7}',n:'Headphones',c:'Activities'},
+        {e:'\u{1F3AE}',n:'Games',c:'Activities'},
+        {e:'\u{1F3C6}',n:'Trophy',c:'Activities'},
+        {e:'\u{1F389}',n:'Party popper',c:'Activities'},
+        {e:'\u{1F3AF}',n:'Target',c:'Activities'},
+        {e:'\u{1F4F8}',n:'Camera',c:'Activities'},
+        {e:'\u{26BD}',n:'Football',c:'Activities'},
+        {e:'\u{1F3C0}',n:'Basketball',c:'Activities'},
+        {e:'\u{1F30D}',n:'Earth',c:'Travel'},
+        {e:'\u{2708}',n:'Airplane',c:'Travel'},
+        {e:'\u{1F697}',n:'Car',c:'Travel'},
+        {e:'\u{1F680}',n:'Rocket',c:'Travel'},
+        {e:'\u{1F3D6}',n:'Beach',c:'Travel'},
+        {e:'\u{26F0}',n:'Mountain',c:'Travel'},
+        {e:'\u{1F3D5}',n:'Camping',c:'Travel'},
+        {e:'\u{1F3E1}',n:'House',c:'Travel'},
+        {e:'\u{2728}',n:'Sparkles',c:'Symbols'},
+        {e:'\u{2B50}',n:'Star',c:'Symbols'},
+        {e:'\u{1F308}',n:'Rainbow',c:'Symbols'},
+        {e:'\u{1F4AF}',n:'Hundred',c:'Symbols'},
+        {e:'\u{1F4A5}',n:'Collision',c:'Symbols'},
+        {e:'\u{1F4AB}',n:'Dizzy',c:'Symbols'},
+        {e:'\u{1F389}',n:'Celebration',c:'Symbols'},
+        {e:'\u{2705}',n:'Check',c:'Symbols'},
+        {e:'\u{274C}',n:'Cross',c:'Symbols'},
+        {e:'\u{1F4A4}',n:'Sleep',c:'Symbols'}
+    ];
+
+    const emojiCategories = [
+        'Smileys', 'People', 'Animals', 'Food',
+        'Activities', 'Travel', 'Symbols'
+    ];
+
+    function renderEmojiGrid(area) {
+        const grid = area.querySelector('.reaction-emoji-grid');
+        const search = area.querySelector('.reaction-emoji-search');
+        if (!grid || !search) return;
+
+        const activeCategory =
+            area.dataset.emojiCategory || 'Smileys';
+        const query = search.value.trim().toLowerCase();
+
+        grid.replaceChildren();
+
+        const matches = emojiCatalog.filter(item => {
+            const categoryMatches =
+                query || item.c === activeCategory;
+            const searchMatches =
+                !query ||
+                item.n.toLowerCase().includes(query) ||
+                item.e.includes(query);
+
+            return categoryMatches && searchMatches;
+        });
+
+        matches.forEach(item => {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'message-reaction-button reaction-grid-emoji';
+            button.dataset.messageId = area.dataset.messageId;
+            button.dataset.emoji = item.e;
+            button.textContent = item.e;
+            button.title = item.n;
+            button.setAttribute('aria-label', item.n);
+            grid.appendChild(button);
+        });
+
+        if (!matches.length) {
+            const empty = document.createElement('p');
+            empty.className = 'reaction-emoji-empty';
+            empty.textContent = 'No matching emoji found.';
+            grid.appendChild(empty);
+        }
+    }
 
     function createReactionArea(messageId, reactions = []) {
         const area = document.createElement('div');
         area.className = 'message-reaction-area';
         area.dataset.messageId = messageId;
+        area.dataset.emojiCategory = 'Smileys';
 
         const picker = document.createElement('div');
         picker.className = 'message-reaction-picker';
@@ -286,23 +442,93 @@ document.addEventListener('DOMContentLoaded', function () {
             picker.appendChild(button);
         });
 
+        const toggle = document.createElement('button');
+        toggle.type = 'button';
+        toggle.className = 'reaction-picker-toggle';
+        toggle.textContent = '+';
+        toggle.title = 'More emojis';
+        toggle.setAttribute('aria-label', 'Open emoji picker');
+        picker.appendChild(toggle);
+
+        const panel = document.createElement('div');
+        panel.className = 'reaction-emoji-panel';
+        panel.hidden = true;
+
+        const panelHeader = document.createElement('div');
+        panelHeader.className = 'reaction-emoji-header';
+
+        const heading = document.createElement('strong');
+        heading.textContent = 'Choose an emoji';
+
+        const close = document.createElement('button');
+        close.type = 'button';
+        close.className = 'reaction-picker-close';
+        close.textContent = '\u00D7';
+        close.setAttribute('aria-label', 'Close emoji picker');
+
+        panelHeader.append(heading, close);
+
+        const search = document.createElement('input');
+        search.type = 'search';
+        search.className = 'reaction-emoji-search';
+        search.placeholder = 'Search emoji...';
+        search.setAttribute('aria-label', 'Search emojis');
+
+        const categories = document.createElement('div');
+        categories.className = 'reaction-emoji-categories';
+
+        emojiCategories.forEach((category, index) => {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'reaction-category-button';
+            button.dataset.category = category;
+            button.textContent = category;
+            if (index === 0) button.classList.add('is-active');
+            categories.appendChild(button);
+        });
+
+        const grid = document.createElement('div');
+        grid.className = 'reaction-emoji-grid';
+
+        panel.append(panelHeader, search, categories, grid);
+
         const summary = document.createElement('div');
         summary.className = 'message-reaction-summary';
 
+        const grouped = new Map();
+
         reactions.forEach(item => {
+            if (!grouped.has(item.emoji)) {
+                grouped.set(item.emoji, []);
+            }
+            grouped.get(item.emoji).push(item);
+        });
+
+        grouped.forEach((users, emoji) => {
             const chip = document.createElement('span');
             chip.className = 'message-reaction-chip';
 
-            if (Number(item.user_id) === currentUserId) {
+            if (users.some(item =>
+                Number(item.user_id) === currentUserId
+            )) {
                 chip.classList.add('is-own');
             }
 
-            chip.textContent = item.emoji;
-            chip.title = item.username;
+            const symbol = document.createElement('span');
+            symbol.className = 'reaction-chip-emoji';
+            symbol.textContent = emoji;
+
+            const count = document.createElement('span');
+            count.className = 'reaction-chip-count';
+            count.textContent = String(users.length);
+
+            chip.title = users.map(item => item.username).join(', ');
+            chip.append(symbol, count);
             summary.appendChild(chip);
         });
 
-        area.append(picker, summary);
+        area.append(picker, panel, summary);
+        renderEmojiGrid(area);
         return area;
     }
 
@@ -314,20 +540,47 @@ document.addEventListener('DOMContentLoaded', function () {
         if (!row) return;
 
         const existing = row.querySelector('.message-reaction-area');
-        if (existing) existing.remove();
-
         const bubble = row.querySelector('.message-bubble');
 
-        // View Once messages never receive reaction controls.
-        if (!bubble || bubble.querySelector('.view-once-tile')) return;
+        if (!bubble || bubble.querySelector('.view-once-tile')) {
+            if (existing) existing.remove();
+            return;
+        }
 
-        row.appendChild(
-            createReactionArea(
-                reactionData.message_id,
-                reactionData.reactions || []
-            )
+        const updated = createReactionArea(
+            reactionData.message_id,
+            reactionData.reactions || []
         );
+
+        if (existing) {
+            existing.replaceWith(updated);
+        } else {
+            row.appendChild(updated);
+        }
     }
+
+    // Upgrade reactions already rendered by Django on initial page load.
+    container.querySelectorAll('.message-reaction-area').forEach(existing => {
+        const reactions = Array.from(
+            existing.querySelectorAll('.message-reaction-chip')
+        ).map(chip => ({
+            emoji: chip.textContent.trim(),
+            username: chip.title,
+            user_id: chip.classList.contains('is-own')
+                ? currentUserId : -1
+        }));
+
+        existing.replaceWith(
+            createReactionArea(existing.dataset.messageId, reactions)
+        );
+    });
+
+    container.addEventListener('input', event => {
+        if (!event.target.matches('.reaction-emoji-search')) return;
+        const area = event.target.closest('.message-reaction-area');
+        if (area) renderEmojiGrid(area);
+    });
+
     function clearReplyTarget() {
         activeReplyTarget = null;
         replyComposer.hidden = true;
@@ -387,10 +640,162 @@ document.addEventListener('DOMContentLoaded', function () {
         author.textContent = reply.sender_username || 'Message';
 
         const excerpt = document.createElement('span');
-        excerpt.textContent = reply.body || (reply.has_image ? 'Photo' : 'Message');
+        excerpt.textContent = reply.is_unsent
+            ? 'This message was unsent'
+            : (reply.body || (reply.has_image ? 'Photo' : 'Message'));
 
         preview.append(author, excerpt);
         return preview;
+    }
+
+    function appendMessageActions(row, message) {
+        if (message.is_unsent) return;
+
+        const actions = document.createElement('div');
+        actions.className = 'message-actions';
+
+        if (Number(message.sender_id) === currentUserId) {
+            if (!message.image_url && !message.is_view_once) {
+                const edit = document.createElement('button');
+                edit.type = 'button';
+                edit.className = 'message-action-button message-action-edit';
+                edit.dataset.messageId = message.id;
+                edit.textContent = 'Edit';
+                actions.appendChild(edit);
+            }
+
+            const unsend = document.createElement('button');
+            unsend.type = 'button';
+            unsend.className = 'message-action-button message-action-unsend';
+            unsend.dataset.messageId = message.id;
+            unsend.textContent = 'Unsend';
+            actions.appendChild(unsend);
+        }
+
+        const remove = document.createElement('button');
+        remove.type = 'button';
+        remove.className = 'message-action-button message-action-delete';
+        remove.dataset.messageId = message.id;
+        remove.textContent = 'Delete for me';
+        actions.appendChild(remove);
+
+        row.appendChild(actions);
+    }
+
+    function updateReplyPreviews(messageId, text) {
+        container.querySelectorAll(
+            '.message-reply-preview[data-reply-target="' + messageId + '"] span'
+        ).forEach(excerpt => {
+            excerpt.textContent = text;
+        });
+    }
+
+    function applyMessageEdit(message) {
+        const row = container.querySelector(
+            '.message-row[data-message-id="' + message.message_id + '"]'
+        );
+        if (!row) return;
+
+        const bubble = row.querySelector('.message-bubble');
+        if (!bubble) return;
+
+        let body = bubble.querySelector('.message-body');
+        if (!body) {
+            body = document.createElement('p');
+            body.className = 'message-body';
+            const time = bubble.querySelector('span:not(.message-receipt)');
+            bubble.insertBefore(body, time || null);
+        }
+        body.textContent = message.body;
+
+        let edited = bubble.querySelector('.message-edited-indicator');
+        if (!edited) {
+            edited = document.createElement('span');
+            edited.className = 'message-edited-indicator';
+            const receipt = bubble.querySelector('.message-receipt');
+            bubble.insertBefore(edited, receipt || null);
+        }
+        edited.textContent = 'Edited';
+        const editForm = row.querySelector('.message-edit-form');
+        if (editForm) editForm.remove();
+        updateReplyPreviews(message.message_id, message.body);
+    }
+
+    function applyMessageUnsend(messageId) {
+        const row = container.querySelector(
+            '.message-row[data-message-id="' + messageId + '"]'
+        );
+        if (!row) return;
+
+        const bubble = row.querySelector('.message-bubble');
+        if (bubble) {
+            bubble.replaceChildren();
+            const placeholder = document.createElement('p');
+            placeholder.className = 'message-unsent-label';
+            placeholder.textContent = 'This message was unsent';
+            bubble.appendChild(placeholder);
+        }
+
+        row.querySelectorAll(
+            '.message-reply-action, .message-reaction-area, .message-actions, .message-edit-form'
+        ).forEach(element => element.remove());
+
+        updateReplyPreviews(messageId, 'This message was unsent');
+    }
+
+    function applyMessageDelete(messageId) {
+        const row = container.querySelector(
+            '.message-row[data-message-id="' + messageId + '"]'
+        );
+        if (row) row.remove();
+
+        updateReplyPreviews(messageId, 'Message unavailable');
+
+        if (!container.querySelector('.message-row')) {
+            const empty = document.createElement('div');
+            empty.className = 'chat-empty';
+            empty.id = 'chat-empty';
+            const text = document.createElement('p');
+            text.textContent = 'This is the beginning of your conversation.';
+            empty.appendChild(text);
+            container.appendChild(empty);
+        }
+    }
+
+    function openMessageEditor(row) {
+        if (!row || row.querySelector('.message-edit-form')) return;
+
+        const body = row.querySelector('.message-body, .message-bubble p');
+        const currentText = body ? body.textContent : '';
+        if (!currentText.trim()) return;
+
+        const form = document.createElement('form');
+        form.className = 'message-edit-form';
+
+        const textarea = document.createElement('textarea');
+        textarea.className = 'message-edit-input';
+        textarea.maxLength = 5000;
+        textarea.required = true;
+        textarea.value = currentText;
+
+        const controls = document.createElement('div');
+        controls.className = 'message-edit-controls';
+
+        const save = document.createElement('button');
+        save.type = 'button';
+        save.className = 'message-action-button message-edit-save';
+        save.textContent = 'Save';
+
+        const cancel = document.createElement('button');
+        cancel.type = 'button';
+        cancel.className = 'message-action-button message-edit-cancel';
+        cancel.textContent = 'Cancel';
+
+        controls.append(save, cancel);
+        form.append(textarea, controls);
+        row.appendChild(form);
+        textarea.focus();
+        textarea.setSelectionRange(textarea.value.length, textarea.value.length);
     }
 
     replyCancel.addEventListener('click', clearReplyTarget);
@@ -457,6 +862,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
         if (message.body) {
             const body = document.createElement('p');
+            body.className = 'message-body';
             body.textContent = message.body;
             bubble.appendChild(body);
         }
@@ -466,6 +872,13 @@ document.addEventListener('DOMContentLoaded', function () {
             hour: '2-digit', minute: '2-digit'
         });
         bubble.appendChild(time);
+
+        if (message.is_edited) {
+            const edited = document.createElement('span');
+            edited.className = 'message-edited-indicator';
+            edited.textContent = 'Edited';
+            bubble.appendChild(edited);
+        }
 
         if (Number(message.sender_id) === currentUserId) {
             const receipt = document.createElement('span');
@@ -487,11 +900,80 @@ document.addEventListener('DOMContentLoaded', function () {
             row.appendChild(createReactionArea(message.id, []));
         }
 
+        appendMessageActions(row, message);
         container.appendChild(row);
         scrollToBottom();
     }
     // One handler supports both existing and newly received view-once photos.
     container.addEventListener('click', async event => {
+        const editButton = event.target.closest('.message-action-edit');
+        if (editButton) {
+            openMessageEditor(editButton.closest('.message-row'));
+            return;
+        }
+
+        const cancelEdit = event.target.closest('.message-edit-cancel');
+        if (cancelEdit) {
+            cancelEdit.closest('.message-edit-form').remove();
+            return;
+        }
+
+        const saveEdit = event.target.closest('.message-edit-save');
+        if (saveEdit) {
+            const form = saveEdit.closest('.message-edit-form');
+            const row = saveEdit.closest('.message-row');
+            const textarea = form.querySelector('textarea');
+            const body = textarea.value.trim();
+
+            if (!body || body.length > 5000) {
+                status.textContent = 'Message must contain 1–5000 characters.';
+                return;
+            }
+            if (!socket || socket.readyState !== WebSocket.OPEN) {
+                status.textContent = 'Reconnect to edit messages.';
+                return;
+            }
+
+            socket.send(JSON.stringify({
+                type: 'message_edit',
+                message_id: Number(row.dataset.messageId),
+                body: body
+            }));
+            saveEdit.disabled = true;
+            status.textContent = 'Saving edit...';
+            return;
+        }
+
+        const unsendButton = event.target.closest('.message-action-unsend');
+        if (unsendButton) {
+            const messageId = Number(unsendButton.dataset.messageId);
+            if (!confirm('Unsend this message for everyone?')) return;
+            if (!socket || socket.readyState !== WebSocket.OPEN) {
+                status.textContent = 'Reconnect to unsend messages.';
+                return;
+            }
+            socket.send(JSON.stringify({
+                type: 'message_unsend',
+                message_id: messageId
+            }));
+            return;
+        }
+
+        const deleteButton = event.target.closest('.message-action-delete');
+        if (deleteButton) {
+            const messageId = Number(deleteButton.dataset.messageId);
+            if (!confirm('Delete this message only for you?')) return;
+            if (!socket || socket.readyState !== WebSocket.OPEN) {
+                status.textContent = 'Reconnect to delete messages.';
+                return;
+            }
+            socket.send(JSON.stringify({
+                type: 'message_delete_for_me',
+                message_id: messageId
+            }));
+            return;
+        }
+
         const replyButton = event.target.closest('.message-reply-action');
         if (replyButton) {
             const row = replyButton.closest('.message-row');
@@ -502,6 +984,35 @@ document.addEventListener('DOMContentLoaded', function () {
         const replyPreview = event.target.closest('.message-reply-preview');
         if (replyPreview) {
             jumpToMessage(replyPreview.dataset.replyTarget);
+            return;
+        }
+
+        const pickerToggle = event.target.closest('.reaction-picker-toggle');
+        if (pickerToggle) {
+            const area = pickerToggle.closest('.message-reaction-area');
+            const panel = area.querySelector('.reaction-emoji-panel');
+            panel.hidden = !panel.hidden;
+            if (!panel.hidden) {
+                area.querySelector('.reaction-emoji-search').focus();
+            }
+            return;
+        }
+
+        const pickerClose = event.target.closest('.reaction-picker-close');
+        if (pickerClose) {
+            pickerClose.closest('.reaction-emoji-panel').hidden = true;
+            return;
+        }
+
+        const categoryButton = event.target.closest('.reaction-category-button');
+        if (categoryButton) {
+            const area = categoryButton.closest('.message-reaction-area');
+            area.dataset.emojiCategory = categoryButton.dataset.category;
+            area.querySelectorAll('.reaction-category-button').forEach(button => {
+                button.classList.toggle('is-active', button === categoryButton);
+            });
+            area.querySelector('.reaction-emoji-search').value = '';
+            renderEmojiGrid(area);
             return;
         }
 
@@ -518,6 +1029,9 @@ document.addEventListener('DOMContentLoaded', function () {
                 message_id: Number(reactionButton.dataset.messageId),
                 emoji: reactionButton.dataset.emoji
             }));
+
+            const panel = reactionButton.closest('.reaction-emoji-panel');
+            if (panel) panel.hidden = true;
             return;
         }
 
@@ -929,6 +1443,19 @@ document.addEventListener('DOMContentLoaded', function () {
                     }
                 }
 
+                if (data.type === 'message_edited') {
+                    applyMessageEdit(data.message);
+                    status.textContent = 'Message updated.';
+                }
+
+                if (data.type === 'message_unsent') {
+                    applyMessageUnsend(data.message.message_id);
+                }
+
+                if (data.type === 'message_deleted_for_me') {
+                    applyMessageDelete(data.message_id);
+                }
+
                 if (data.type === 'reaction_update') {
                     updateReactionArea(data.reaction);
                 }
@@ -970,6 +1497,8 @@ document.addEventListener('DOMContentLoaded', function () {
 
                 if (data.type === 'error') {
                     status.textContent = data.message;
+                    const savingButtons = container.querySelectorAll('.message-edit-save:disabled');
+                    savingButtons.forEach(button => { button.disabled = false; });
                 }
             } catch (error) {
                 console.error('FRENDER socket message error:', error);

@@ -12,7 +12,7 @@ from channels.layers import get_channel_layer
 from asgiref.sync import async_to_sync
 from PIL import Image
 
-from .models import Call, Conversation, Message, MessageReaction
+from .models import Call, Conversation, Message, MessageDeletion, MessageReaction
 
 
 @login_required
@@ -63,7 +63,13 @@ def conversation_view(request, conversation_id):
             conversation_id=conversation.pk
         )
 
-    messages = conversation.messages.select_related('sender').prefetch_related('reactions__user')
+    messages = (
+        conversation.messages
+        .exclude(deletions__user=request.user)
+        .select_related('sender', 'reply_to', 'reply_to__sender')
+        .prefetch_related('reactions__user')
+        .distinct()
+    )
 
     unread_messages = list(
         messages.filter(is_read=False).exclude(sender=request.user)
@@ -278,7 +284,7 @@ def chat_image_view(request, message_id):
         conversation__participants=request.user
     )
 
-    if not message.image:
+    if message.is_unsent or not message.image:
         raise Http404("Image not found.")
 
     if message.is_view_once:
